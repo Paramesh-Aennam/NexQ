@@ -6,6 +6,8 @@ import type { RedemptionItem, RewardItem } from "../types";
 
 interface RewardsWalletProps {
   token: string;
+  isGuest?: boolean;
+  onUpgradeGuest?: () => void;
   onPointsChanged: () => Promise<void>;
 }
 
@@ -17,7 +19,7 @@ const ALL_BADGES = [
   { name: "VIP Regular", rule: "200+ pts" },
 ];
 
-export function RewardsWallet({ token, onPointsChanged }: RewardsWalletProps) {
+export function RewardsWallet({ token, isGuest, onUpgradeGuest, onPointsChanged }: RewardsWalletProps) {
   const { t } = useTranslation();
   const [rewards, setRewards] = useState<RewardItem[]>([]);
   const [points, setPoints] = useState(0);
@@ -68,6 +70,14 @@ export function RewardsWallet({ token, onPointsChanged }: RewardsWalletProps) {
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      {isGuest && onUpgradeGuest && (
+        <div className="alert alert-warn">
+          <span>{t("auth.guestBanner")}</span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onUpgradeGuest}>
+            {t("auth.saveGuestAccount")}
+          </button>
+        </div>
+      )}
       {error && <div className="alert alert-error">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 

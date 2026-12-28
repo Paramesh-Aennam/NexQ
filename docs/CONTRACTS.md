@@ -101,6 +101,8 @@ Evaluated on `(people_ahead, est_wait_mins)`:
 ### Auth
 - `POST /api/v1/auth/register` -> `{name, email, phone, password, role?, language?}` -> `{access_token, token_type, user}`
 - `POST /api/v1/auth/login` -> `{email, password}` -> `{access_token, token_type, user}`
+- `POST /api/v1/auth/guest` -> `{name?, language?}` -> `201 {access_token, token_type, user (is_guest: true)}`
+- `POST /api/v1/auth/upgrade-guest` (Authenticated Guest) -> `{name, email, phone, password}` -> `{access_token, token_type, user (is_guest: false)}`
 - `GET /api/v1/auth/me` -> `{user}`
 - `PATCH /api/v1/auth/language` -> `{language: "EN"|"HI"|"TE"}` -> `{user}`
 
@@ -111,6 +113,7 @@ Evaluated on `(people_ahead, est_wait_mins)`:
 - `GET /api/v1/businesses/{business_id}` -> `{business, queues, counters, recent_reviews}`
 
 ### Virtual Queue & Appointments
+- `GET /api/v1/queues/{queue_id}/public` -> `{queue: {queue_id, queue_number, service_type, business_name, waiting_count, active_counters, est_wait_mins, crowd_pin, is_gatekeeper_paused, join_path}}`
 - `POST /api/v1/queues/{queue_id}/join` (`CUSTOMER`) -> `{is_priority_pass?: bool}` -> `201 {ticket, qr_pass}`
 - `GET /api/v1/tickets/my` (`CUSTOMER`) -> `{tickets: [...]}`
 - `GET /api/v1/tickets/{ticket_id}` (Authenticated) -> `{ticket, qr_pass}`

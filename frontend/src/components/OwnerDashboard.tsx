@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { BrainCircuit, Building2, PlusCircle, RefreshCw, ShieldAlert, Star, Tags } from "lucide-react";
+import { BrainCircuit, Building2, PlusCircle, QrCode, RefreshCw, ShieldAlert, Star, Tags } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { OwnerDashboard as OwnerDashboardData, RetrainResult, SectorInfo } from "../types";
+import { QueueQRPosterModal } from "./QueueQRPosterModal";
 
 interface OwnerDashboardProps {
   token: string;
@@ -14,6 +15,12 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
   const [sectors, setSectors] = useState<SectorInfo[]>([]);
   const [retrainingId, setRetrainingId] = useState<string | null>(null);
   const [lastRetrain, setLastRetrain] = useState<Record<string, RetrainResult>>({});
+  const [posterQueue, setPosterQueue] = useState<{
+    queue_id: string;
+    queue_number: number;
+    service_type: string;
+    business_name: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -380,15 +387,31 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
                     #{q.queue_number} · {q.service_type}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={retrainingId === q.queue_id}
-                  onClick={() => void handleRetrain(q.queue_id)}
-                >
-                  <RefreshCw size={14} />
-                  {retrainingId === q.queue_id ? t("owner.retraining") : t("owner.retrainBtn")}
-                </button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      setPosterQueue({
+                        queue_id: q.queue_id,
+                        queue_number: q.queue_number,
+                        service_type: q.service_type,
+                        business_name: q.business_name,
+                      })
+                    }
+                  >
+                    <QrCode size={14} /> Walk-In Join QR
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={retrainingId === q.queue_id}
+                    onClick={() => void handleRetrain(q.queue_id)}
+                  >
+                    <RefreshCw size={14} />
+                    {retrainingId === q.queue_id ? t("owner.retraining") : t("owner.retrainBtn")}
+                  </button>
+                </div>
               </div>
 
               <div className="grid-4">
@@ -483,6 +506,16 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
           )}
         </div>
       </div>
+
+      {posterQueue && (
+        <QueueQRPosterModal
+          queueId={posterQueue.queue_id}
+          queueNumber={posterQueue.queue_number}
+          serviceType={posterQueue.service_type}
+          businessName={posterQueue.business_name}
+          onClose={() => setPosterQueue(null)}
+        />
+      )}
     </div>
   );
 }

@@ -18,6 +18,14 @@ from app.security import get_current_user, require_role
 router = APIRouter(prefix="/api/v1", tags=["Queue & Appointments"])
 
 
+@router.get("/queues/{queue_id}/public")
+async def public_queue_info(
+    queue_id: UUID,
+    conn: AsyncConnection = Depends(get_db),
+) -> dict[str, Any]:
+    return await service.get_public_queue_info(conn, queue_id)
+
+
 @router.post("/queues/{queue_id}/join", status_code=201)
 async def join_queue(
     queue_id: UUID,

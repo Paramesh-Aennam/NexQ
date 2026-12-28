@@ -14,8 +14,10 @@ import { AuthPanel } from "./components/AuthPanel";
 import { DiscoverMap } from "./components/DiscoverMap";
 import { LiveTicketPanel } from "./components/LiveTicketPanel";
 import { OwnerDashboard } from "./components/OwnerDashboard";
+import { QueueQRJoinModal } from "./components/QueueQRJoinModal";
 import { RewardsWallet } from "./components/RewardsWallet";
 import { StaffPortal } from "./components/StaffPortal";
+import { UpgradeGuestModal } from "./components/UpgradeGuestModal";
 import { useQueueStream } from "./hooks/useQueueStream";
 import type {
   AppointmentInfo,
@@ -38,6 +40,20 @@ export function App() {
   const [appointments, setAppointments] = useState<AppointmentInfo[]>([]);
   const [feedbackTicket, setFeedbackTicket] = useState<TicketInfo | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [scannedQueueId, setScannedQueueId] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("join_queue");
+  });
+  const [showUpgradeGuest, setShowUpgradeGuest] = useState(false);
+
+  const clearScannedQueueParam = () => {
+    setScannedQueueId(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("join_queue")) {
+      url.searchParams.delete("join_queue");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
+  };
 
   const activeTicket =
     tickets.find((tk) => tk.status === "CALLED" || tk.status === "WAITING") ?? null;
@@ -193,7 +209,7 @@ export function App() {
           {user ? (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span className="badge badge-blue">
-                {user.name} ({user.role})
+                {user.name} ({user.is_guest ? "GUEST" : user.role})
                 {user.role === "CUSTOMER" && user.loyalty_points !== null && ` · ${user.loyalty_points} pts`}
               </span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
@@ -261,6 +277,28 @@ export function App() {
       </nav>
 
       <main className="main-content">
+        {user?.is_guest && token && (
+          <div className="alert alert-warn" style={{ marginBottom: 14, flexWrap: "wrap" }}>
+            <span>{t("auth.guestBanner")}</span>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setShowUpgradeGuest(true)}
+              >
+                {t("auth.saveGuestAccount")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setTab("auth")}
+              >
+                {t("nav.signIn")}
+              </button>
+            </div>
+          </div>
+        )}
+
         {toast && (
           <div className="alert alert-success" style={{ marginBottom: 14 }}>
             <span>{toast}</span>
@@ -309,6 +347,8 @@ export function App() {
         {tab === "rewards" && token && user?.role === "CUSTOMER" && (
           <RewardsWallet
             token={token}
+            isGuest={Boolean(user.is_guest)}
+            onUpgradeGuest={() => setShowUpgradeGuest(true)}
             onPointsChanged={() => refreshCustomerState(token, user.role)}
           />
         )}
@@ -319,6 +359,57 @@ export function App() {
 
         {tab === "owner" && token && user?.role === "OWNER" && (
           <OwnerDashboard token={token} />
+        )}
+
+        {scannedQueueId && (
+          <QueueQRJoinModal
+            queueId={scannedQueueId}
+            token={token}
+            user={user}
+            onAuthAndJoined={async (auth, tk, qr) => {
+              localStorage.setItem("nexq_token", auth.access_token);
+              setToken(auth.access_token);
+              setUser(auth.user);
+              void i18n.changeLanguage(auth.user.language);
+              setTickets((prev) => [{ ...tk, qr_pass: qr }, ...prev]);
+              if (tk.position_in_line <= 2) playTurnChime("approaching");
+              clearScannedQueueParam();
+              setTab("ticket");
+              await refreshCustomerState(auth.access_token, auth.user.role);
+            }}
+            onAuthOnly={async (auth) => {
+              await handleAuthSuccess(auth);
+            }}
+            onJoinedExisting={(tk, qr) => {
+              setTickets((prev) => [{ ...tk, qr_pass: qr }, ...prev]);
+              if (tk.position_in_line <= 2) playTurnChime("approaching");
+              clearScannedQueueParam();
+              setTab("ticket");
+              if (token && user) void refreshCustomerState(token, user.role);
+            }}
+            onLogoutForSwitch={() => {
+              localStorage.removeItem("nexq_token");
+              setToken(null);
+              setUser(null);
+              setTickets([]);
+              setAppointments([]);
+            }}
+            onClose={clearScannedQueueParam}
+          />
+        )}
+
+        {showUpgradeGuest && token && user?.is_guest && (
+          <UpgradeGuestModal
+            token={token}
+            user={user}
+            onUpgraded={(auth) => {
+              localStorage.setItem("nexq_token", auth.access_token);
+              setToken(auth.access_token);
+              setUser(auth.user);
+              setToast("Guest account upgraded! Your ticket and loyalty points are now saved permanently.");
+            }}
+            onClose={() => setShowUpgradeGuest(false)}
+          />
         )}
       </main>
     </div>

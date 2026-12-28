@@ -13,6 +13,16 @@ from app.config import get_settings
 _pool: AsyncConnectionPool | None = None
 
 
+async def ensure_schema_updates(pool: AsyncConnectionPool) -> None:
+    """Apply backward-compatible schema additions cleanly on startup."""
+    async with pool.connection() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_guest BOOLEAN NOT NULL DEFAULT FALSE;"
+            )
+        await conn.commit()
+
+
 async def init_pool() -> AsyncConnectionPool:
     global _pool
     if _pool is None:
@@ -25,6 +35,7 @@ async def init_pool() -> AsyncConnectionPool:
             kwargs={"row_factory": dict_row},
         )
         await _pool.open()
+        await ensure_schema_updates(_pool)
     return _pool
 
 

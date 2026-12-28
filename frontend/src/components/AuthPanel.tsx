@@ -58,6 +58,20 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
     }
   };
 
+  const handleGuestStart = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const lang = (i18n.language as UiLanguage) || "EN";
+      const res = await api.createGuest({ name: "Walk-In Guest", language: lang });
+      onSuccess(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Guest session failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div style={{ maxWidth: 520, margin: "24px auto" }}>
       <div className="card" style={{ padding: 26 }}>
@@ -144,6 +158,15 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
 
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {mode === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={loading}
+            onClick={() => void handleGuestStart()}
+          >
+            {t("auth.continueGuest")}
           </button>
         </form>
 
