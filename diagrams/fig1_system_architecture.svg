@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1020" width="1600" height="1020" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<defs>
+  <filter id="shadow" x="-2%" y="-2%" width="104%" height="106%">
+    <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+  </filter>
+  <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
+  </marker>
+  <marker id="arr-dash" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0f766e"/>
+  </marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1020" fill="#ffffff"/>
+<rect x="18" y="14" width="1564" height="72" rx="12" fill="#0f172a"/>
+<text x="800.0" y="44" text-anchor="middle" font-size="24" font-weight="800" fill="#ffffff">NexQ — AI-Powered Smart Business Experience Platform</text>
+<text x="800.0" y="70" text-anchor="middle" font-size="15.5" font-weight="600" fill="#93c5fd">Five-Tier System Architecture (Implemented Prototype)</text>
+<rect x="20" y="104" width="340" height="822" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2" filter="url(#shadow)"/>
+<text x="190.0" y="132" text-anchor="middle" font-size="16.5" font-weight="800" fill="#1e3a8a">Tier 1: Client &amp; Frontend Tier</text>
+<text x="190.0" y="153" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">(React 19 + TypeScript + Vite + i18n)</text>
+<rect x="34" y="164" width="312" height="28" rx="6" fill="#dbeafe" stroke="#93c5fd"/>
+<text x="190" y="183" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">Multi-Language: English (EN), Hindi (HI), Telugu (TE)</text>
+<rect x="34" y="206" width="312" height="354" rx="10" fill="#ffffff" stroke="#60a5fa" stroke-width="1.5"/>
+<text x="190" y="232" text-anchor="middle" font-size="15" font-weight="800" fill="#1e3a8a">Customer Web App (Browser)</text>
+<line x1="48" y1="242" x2="332" y2="242" stroke="#dbeafe" stroke-width="1.5"/>
+<circle cx="48" cy="264" r="2.5" fill="#334155"/>
+<text x="58" y="268" font-size="12" fill="#1e293b">Interactive Discovery Map</text>
+<text x="58" y="293" font-size="12" fill="#1e293b">Leaflet (react-leaflet) + OpenStreetMap</text>
+<circle cx="48" cy="314" r="2.5" fill="#334155"/>
+<text x="58" y="318" font-size="12" fill="#1e293b">Green / Amber / Red Crowd Indicators</text>
+<circle cx="48" cy="339" r="2.5" fill="#334155"/>
+<text x="58" y="343" font-size="12" fill="#1e293b">25+ Service Sectors &amp; Radius Search</text>
+<circle cx="48" cy="364" r="2.5" fill="#334155"/>
+<text x="58" y="368" font-size="12" fill="#1e293b">1-Click Digital Ticket (e.g., NQ-3-104)</text>
+<circle cx="48" cy="389" r="2.5" fill="#334155"/>
+<text x="58" y="393" font-size="12" fill="#1e293b">Smart Appointments &amp; Priority Pass</text>
+<circle cx="48" cy="414" r="2.5" fill="#334155"/>
+<text x="58" y="418" font-size="12" fill="#1e293b">Single-Use QR Code Pass (qrcode.react)</text>
+<circle cx="48" cy="439" r="2.5" fill="#334155"/>
+<text x="58" y="443" font-size="12" fill="#1e293b">Rewards Wallet, Streaks &amp; 5 Badges</text>
+<circle cx="48" cy="464" r="2.5" fill="#334155"/>
+<text x="58" y="468" font-size="12" fill="#1e293b">Post-Visit 5-Star Rating &amp; Comments</text>
+<circle cx="48" cy="489" r="2.5" fill="#334155"/>
+<text x="58" y="493" font-size="12" fill="#1e293b">WebSocket Sync &amp; Web Audio Chimes</text>
+<circle cx="48" cy="514" r="2.5" fill="#334155"/>
+<text x="58" y="518" font-size="12" fill="#1e293b">Instant EN / HI / TE UI Switcher</text>
+<rect x="34" y="576" width="312" height="332" rx="10" fill="#ffffff" stroke="#60a5fa" stroke-width="1.5"/>
+<text x="190" y="602" text-anchor="middle" font-size="15" font-weight="800" fill="#1e3a8a">Business &amp; Staff Browser Portal</text>
+<line x1="48" y1="612" x2="332" y2="612" stroke="#dbeafe" stroke-width="1.5"/>
+<circle cx="48" cy="636" r="2.5" fill="#334155"/>
+<text x="58" y="640" font-size="12" fill="#1e293b">Multi-Counter Controls (Zero Kiosk)</text>
+<text x="58" y="665" font-size="12" fill="#1e293b">Call Next / Mark Completed / No-Show</text>
+<circle cx="48" cy="686" r="2.5" fill="#334155"/>
+<text x="58" y="690" font-size="12" fill="#1e293b">Queue Gatekeeper Pause / Resume Toggle</text>
+<circle cx="48" cy="711" r="2.5" fill="#334155"/>
+<text x="58" y="715" font-size="12" fill="#1e293b">Webcam &amp; Manual QR (html5-qrcode)</text>
+<circle cx="48" cy="736" r="2.5" fill="#334155"/>
+<text x="58" y="740" font-size="12" fill="#1e293b">5-Second REST Workspace Sync</text>
+<circle cx="48" cy="761" r="2.5" fill="#334155"/>
+<text x="58" y="765" font-size="12" fill="#1e293b">Owner Analytics &amp; Reputation Feed</text>
+<circle cx="48" cy="786" r="2.5" fill="#334155"/>
+<text x="58" y="790" font-size="12" fill="#1e293b">Dynamic Custom Sector &amp; Venue Builder</text>
+<circle cx="48" cy="811" r="2.5" fill="#334155"/>
+<text x="58" y="815" font-size="12" fill="#1e293b">QR Security Audit Rejections Feed</text>
+<circle cx="48" cy="836" r="2.5" fill="#334155"/>
+<text x="58" y="840" font-size="12" fill="#1e293b">On-Demand Retrain Queue ML Model UI</text>
+<circle cx="48" cy="861" r="2.5" fill="#334155"/>
+<text x="58" y="865" font-size="12" fill="#1e293b">Candidate MAE / RMSE Comparison View</text>
+<rect x="420" y="104" width="272" height="822" rx="12" fill="#f0fdfa" stroke="#14b8a6" stroke-width="2" filter="url(#shadow)"/>
+<text x="556.0" y="132" text-anchor="middle" font-size="16.5" font-weight="800" fill="#115e59">Tier 2: API Gateway &amp;</text>
+<text x="556.0" y="153" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Real-Time Streaming Tier</text>
+<rect x="434" y="180" width="244" height="122" rx="9" fill="#ffffff" stroke="#5eead4" stroke-width="1.5"/>
+<text x="556" y="210" text-anchor="middle" font-size="14" font-weight="800" fill="#0f766e">Auth &amp; RBAC Security</text>
+<line x1="448" y1="220" x2="664" y2="220" stroke="#ccfbf1"/>
+<text x="556" y="247" text-anchor="middle" font-size="11.8" fill="#1e293b">Argon2id (pwdlib) Hashing</text>
+<text x="556" y="273" text-anchor="middle" font-size="11.2" fill="#475569">PyJWT (CUSTOMER / STAFF / OWNER)</text>
+<rect x="434" y="326" width="244" height="122" rx="9" fill="#ffffff" stroke="#5eead4" stroke-width="1.5"/>
+<text x="556" y="356" text-anchor="middle" font-size="14" font-weight="800" fill="#0f766e">HTTPS REST API Gateway</text>
+<line x1="448" y1="366" x2="664" y2="366" stroke="#ccfbf1"/>
+<text x="556" y="393" text-anchor="middle" font-size="11.8" fill="#1e293b">FastAPI /api/v1/* Endpoints</text>
+<text x="556" y="419" text-anchor="middle" font-size="11.2" fill="#475569">Standardized JSON Error Envelope</text>
+<rect x="434" y="472" width="244" height="122" rx="9" fill="#ffffff" stroke="#5eead4" stroke-width="1.5"/>
+<text x="556" y="502" text-anchor="middle" font-size="14" font-weight="800" fill="#0f766e">WebSocket &amp; SSE Hub</text>
+<line x1="448" y1="512" x2="664" y2="512" stroke="#ccfbf1"/>
+<text x="556" y="539" text-anchor="middle" font-size="11.8" fill="#1e293b">WS /api/v1/ws/queues/{id}</text>
+<text x="556" y="565" text-anchor="middle" font-size="11.2" fill="#475569">SSE /api/v1/sse/queues/{id} + Ping</text>
+<rect x="434" y="618" width="244" height="122" rx="9" fill="#ffffff" stroke="#5eead4" stroke-width="1.5"/>
+<text x="556" y="648" text-anchor="middle" font-size="14" font-weight="800" fill="#0f766e">Validation &amp; Routing</text>
+<line x1="448" y1="658" x2="664" y2="658" stroke="#ccfbf1"/>
+<text x="556" y="685" text-anchor="middle" font-size="11.8" fill="#1e293b">Pydantic v2 Schema Guards</text>
+<text x="556" y="711" text-anchor="middle" font-size="11.2" fill="#475569">Bounds &amp; Role Enforcement</text>
+<rect x="434" y="764" width="244" height="122" rx="9" fill="#ffffff" stroke="#5eead4" stroke-width="1.5"/>
+<text x="556" y="794" text-anchor="middle" font-size="14" font-weight="800" fill="#0f766e">Concurrency &amp; Audit</text>
+<line x1="448" y1="804" x2="664" y2="804" stroke="#ccfbf1"/>
+<text x="556" y="831" text-anchor="middle" font-size="11.8" fill="#1e293b">PostgreSQL Pool (psycopg_pool)</text>
+<text x="556" y="857" text-anchor="middle" font-size="11.2" fill="#475569">Replay &amp; Tamper Audit Trail</text>
+<rect x="752" y="104" width="516" height="506" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="2" filter="url(#shadow)"/>
+<text x="1010.0" y="132" text-anchor="middle" font-size="16.5" font-weight="800" fill="#14532d">Tier 3: Modular Backend Tier</text>
+<text x="1010.0" y="153" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">(Single Python FastAPI + Uvicorn Server — 8 Domain Modules)</text>
+<rect x="770" y="164" width="480" height="28" rx="6" fill="#166534"/>
+<text x="1010" y="183" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Unified FastAPI Application Server (8 Modules)</text>
+<rect x="770" y="206" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="784" y="235" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">auth Module</text>
+<line x1="784" y1="245" x2="990" y2="245" stroke="#dcfce7"/>
+<text x="784" y="268" font-size="11.5" fill="#334155">Register, Login, Argon2id &amp; Language</text>
+<rect x="1016" y="206" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="1030" y="235" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">discovery Module</text>
+<line x1="1030" y1="245" x2="1236" y2="245" stroke="#dcfce7"/>
+<text x="1030" y="268" font-size="11.5" fill="#334155">PostGIS ST_DWithin &amp; 25+ Sectors</text>
+<rect x="770" y="302" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="784" y="331" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">queue Module</text>
+<line x1="784" y1="341" x2="990" y2="341" stroke="#dcfce7"/>
+<text x="784" y="364" font-size="11.5" fill="#334155">Tickets, Priority Pass &amp; Slot Locks</text>
+<rect x="1016" y="302" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="1030" y="331" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">qr_checkin Module</text>
+<line x1="1030" y1="341" x2="1236" y2="341" stroke="#dcfce7"/>
+<text x="1030" y="364" font-size="11.5" fill="#334155">HMAC-SHA256 Atomic Verification</text>
+<rect x="770" y="398" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="784" y="427" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">counter_staff Module</text>
+<line x1="784" y1="437" x2="990" y2="437" stroke="#dcfce7"/>
+<text x="784" y="460" font-size="11.5" fill="#334155">SKIP LOCKED Dispatch &amp; Gatekeeper</text>
+<rect x="1016" y="398" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="1030" y="427" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">rewards_feedback Module</text>
+<line x1="1030" y1="437" x2="1236" y2="437" stroke="#dcfce7"/>
+<text x="1030" y="460" font-size="11.5" fill="#334155">Points, Streaks, 5 Badges &amp; Ratings</text>
+<rect x="770" y="494" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="784" y="523" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">ml_engine Module</text>
+<line x1="784" y1="533" x2="990" y2="533" stroke="#dcfce7"/>
+<text x="784" y="556" font-size="11.5" fill="#334155">Owner Dashboard, Venues &amp; Retrain</text>
+<rect x="1016" y="494" width="234" height="82" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+<text x="1030" y="523" font-size="13.5" font-weight="800" fill="#166534" font-family="'SF Mono', Menlo, Consolas, monospace">notifications Module</text>
+<line x1="1030" y1="533" x2="1236" y2="533" stroke="#dcfce7"/>
+<text x="1030" y="556" font-size="11.5" fill="#334155">Live WS / SSE Queue Broadcast Hub</text>
+<rect x="752" y="636" width="516" height="290" rx="12" fill="#faf5ff" stroke="#a855f7" stroke-width="2" filter="url(#shadow)"/>
+<text x="1010.0" y="664" text-anchor="middle" font-size="16.5" font-weight="800" fill="#581c87">Tier 4: ML Wait-Time Regression Tier</text>
+<text x="1010.0" y="685" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">(100% Local Scikit-Learn — Zero Cloud LLM / API Calls)</text>
+<rect x="770" y="696" width="480" height="28" rx="6" fill="#6b21a8"/>
+<text x="1010" y="715" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">Per-Queue Regression &amp; Owner-Triggered Retraining Engine</text>
+<rect x="770" y="738" width="154" height="170" rx="8" fill="#ffffff" stroke="#d8b4fe" stroke-width="1.5"/>
+<text x="847" y="764" text-anchor="middle" font-size="12.5" font-weight="800" fill="#6b21a8">Per-Queue Models</text>
+<line x1="780" y1="774" x2="914" y2="774" stroke="#f3e8ff"/>
+<text x="847" y="803" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">model_{queue_id}.joblib</text>
+<text x="847" y="838" text-anchor="middle" font-size="10.5" fill="#475569">Ridge, RF &amp; GBM</text>
+<text x="847" y="873" text-anchor="middle" font-size="10.5" fill="#475569">6-D Features + EWMA</text>
+<rect x="933" y="738" width="154" height="170" rx="8" fill="#ffffff" stroke="#d8b4fe" stroke-width="1.5"/>
+<text x="1010" y="764" text-anchor="middle" font-size="12.5" font-weight="800" fill="#6b21a8">Cached Predictor</text>
+<line x1="943" y1="774" x2="1077" y2="774" stroke="#f3e8ff"/>
+<text x="1010" y="803" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">mtime ModelCache (&lt; 5 ms)</text>
+<text x="1010" y="838" text-anchor="middle" font-size="10.5" fill="#475569">Cold-Start Formula (&lt; 30)</text>
+<text x="1010" y="873" text-anchor="middle" font-size="10.5" fill="#475569">0.0m Empty / &gt;=0.5m Clamp</text>
+<rect x="1096" y="738" width="154" height="170" rx="8" fill="#ffffff" stroke="#d8b4fe" stroke-width="1.5"/>
+<text x="1173" y="764" text-anchor="middle" font-size="12.5" font-weight="800" fill="#6b21a8">Owner Retraining</text>
+<line x1="1106" y1="774" x2="1240" y2="774" stroke="#f3e8ff"/>
+<text x="1173" y="803" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">30-Day Logs, |z| &lt;= 3.0</text>
+<text x="1173" y="838" text-anchor="middle" font-size="10.5" fill="#475569">80/20 MAE &amp; RMSE Eval</text>
+<text x="1173" y="873" text-anchor="middle" font-size="10.5" fill="#475569">Atomic Swap on Strict Gain</text>
+<rect x="1326" y="104" width="256" height="822" rx="12" fill="#fff7ed" stroke="#f97316" stroke-width="2" filter="url(#shadow)"/>
+<text x="1454.0" y="132" text-anchor="middle" font-size="16.5" font-weight="800" fill="#7c2d12">Tier 5: Persistence</text>
+<text x="1454.0" y="153" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">PostgreSQL 18 + PostGIS 3.6</text>
+<rect x="1340" y="164" width="228" height="28" rx="6" fill="#c2410c"/>
+<text x="1454" y="183" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">15 ACID Tables + GIST Index</text>
+<rect x="1340" y="208" width="228" height="104" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+<text x="1454" y="234" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9a3412">Geospatial Venues &amp; Sectors</text>
+<line x1="1352" y1="243" x2="1556" y2="243" stroke="#ffedd5"/>
+<text x="1454" y="266" text-anchor="middle" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace" fill="#1e293b">businesses, sectors</text>
+<text x="1454" y="290" text-anchor="middle" font-size="10.5" fill="#475569">GEOGRAPHY(4326) + ST_DWithin</text>
+<rect x="1340" y="327" width="228" height="104" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+<text x="1454" y="353" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9a3412">Live Queues &amp; Counters</text>
+<line x1="1352" y1="362" x2="1556" y2="362" stroke="#ffedd5"/>
+<text x="1454" y="385" text-anchor="middle" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace" fill="#1e293b">queues, counters</text>
+<text x="1454" y="409" text-anchor="middle" font-size="10.5" fill="#475569">FOR UPDATE SKIP LOCKED</text>
+<rect x="1340" y="446" width="228" height="104" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+<text x="1454" y="472" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9a3412">Tickets &amp; Appointments</text>
+<line x1="1352" y1="481" x2="1556" y2="481" stroke="#ffedd5"/>
+<text x="1454" y="504" text-anchor="middle" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace" fill="#1e293b">queue_tickets, appointments</text>
+<text x="1454" y="528" text-anchor="middle" font-size="10.5" fill="#475569">Priority Pass &amp; Slot Locks</text>
+<rect x="1340" y="565" width="228" height="104" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+<text x="1454" y="591" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9a3412">Single-Use QR &amp; Audit</text>
+<line x1="1352" y1="600" x2="1556" y2="600" stroke="#ffedd5"/>
+<text x="1454" y="623" text-anchor="middle" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace" fill="#1e293b">qr_checkin_passes</text>
+<text x="1454" y="647" text-anchor="middle" font-size="10.5" fill="#475569">qr_verification_audit (401 log)</text>
+<rect x="1340" y="684" width="228" height="104" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+<text x="1454" y="710" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9a3412">Users, Staff &amp; Loyalty</text>
+<line x1="1352" y1="719" x2="1556" y2="719" stroke="#ffedd5"/>
+<text x="1454" y="742" text-anchor="middle" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace" fill="#1e293b">users, staff, profiles</text>
+<text x="1454" y="766" text-anchor="middle" font-size="10.5" fill="#475569">rewards, reward_redemptions</text>
+<rect x="1340" y="803" width="228" height="104" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+<text x="1454" y="829" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9a3412">Logs &amp; Model Registry</text>
+<line x1="1352" y1="838" x2="1556" y2="838" stroke="#ffedd5"/>
+<text x="1454" y="861" text-anchor="middle" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace" fill="#1e293b">service_logs_and_feedback</text>
+<text x="1454" y="885" text-anchor="middle" font-size="10.5" fill="#475569">per_queue_regression_models</text>
+<line x1="362" y1="360" x2="418" y2="360" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="390" y="346" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e293b">HTTPS</text>
+<text x="390" y="378" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e293b">REST</text>
+<line x1="418" y1="530" x2="362" y2="530" stroke="#0f766e" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arr-dash)"/>
+<text x="390" y="516" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f766e">WS / SSE</text>
+<text x="390" y="548" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f766e">Push</text>
+<line x1="694" y1="360" x2="750" y2="360" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="722" y="348" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e293b">Dispatch</text>
+<line x1="750" y1="510" x2="694" y2="510" stroke="#0f766e" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arr-dash)"/>
+<text x="722" y="498" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f766e">Events</text>
+<line x1="925" y1="612" x2="925" y2="634" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+<line x1="1095" y1="634" x2="1095" y2="612" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+<line x1="1270" y1="330" x2="1324" y2="330" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+<line x1="1324" y1="380" x2="1270" y2="380" stroke="#0f766e" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arr-dash)"/>
+<text x="1297" y="318" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">SQL</text>
+<text x="1297" y="398" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f766e">Rows</text>
+<line x1="1270" y1="780" x2="1324" y2="780" stroke="#0f766e" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arr-dash)"/>
+<line x1="1324" y1="810" x2="1270" y2="810" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1297" y="768" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f766e">Logs</text>
+<rect x="20" y="946" width="1560" height="54" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="42" y="978" font-size="13.5" font-weight="800" fill="#0f172a">Legend:</text>
+<rect x="118" y="962" width="24" height="22" rx="4" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+<text x="150" y="978" font-size="12.5" font-weight="600" fill="#334155">Client / Frontend</text>
+<rect x="300" y="962" width="24" height="22" rx="4" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.8"/>
+<text x="332" y="978" font-size="12.5" font-weight="600" fill="#334155">API Gateway &amp; WS/SSE</text>
+<rect x="510" y="962" width="24" height="22" rx="4" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.8"/>
+<text x="542" y="978" font-size="12.5" font-weight="600" fill="#334155">8 Backend Modules</text>
+<rect x="710" y="962" width="24" height="22" rx="4" fill="#faf5ff" stroke="#a855f7" stroke-width="1.8"/>
+<text x="742" y="978" font-size="12.5" font-weight="600" fill="#334155">Local ML Engine</text>
+<rect x="900" y="962" width="24" height="22" rx="4" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+<text x="932" y="978" font-size="12.5" font-weight="600" fill="#334155">PostgreSQL + PostGIS</text>
+<line x1="1120" y1="973" x2="1160" y2="973" stroke="#334155" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1170" y="978" font-size="12.5" font-weight="600" fill="#334155">Request / Command</text>
+<line x1="1335" y1="973" x2="1375" y2="973" stroke="#0f766e" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arr-dash)"/>
+<text x="1385" y="978" font-size="12.5" font-weight="600" fill="#334155">Live Push / Query Result</text>
+</svg>
