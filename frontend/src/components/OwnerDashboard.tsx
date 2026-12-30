@@ -910,6 +910,11 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
                       >
                         <Copy size={13} /> {copiedQueueId === q.queue_id ? t("ticket.copied") : "Link"}
                       </Button>
+                      <Link to={`/tv/${q.business_id}`} target="_blank">
+                        <Button variant="ghost" size="sm">
+                          <Tv size={13} /> TV
+                        </Button>
+                      </Link>
                     </div>
                   </div>
                 </Card>

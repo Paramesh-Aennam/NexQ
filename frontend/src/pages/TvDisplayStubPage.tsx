@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Clock, Users, Volume2, VolumeX, Zap } from "lucide-react";
@@ -14,7 +14,7 @@ import {
   Skeleton,
   ThemeToggle,
 } from "../components/ui";
-import { useQueueStream } from "../hooks/useQueueStream";
+import { useMultiQueueStream } from "../hooks/useMultiQueueStream";
 import type { QueueEventEnvelope, StoreTvBoard } from "../types";
 import { playTurnChime, unlockAudio } from "../utils/audioChime";
 
@@ -77,7 +77,10 @@ export function TvDisplayStubPage() {
     return () => window.clearInterval(sync);
   }, [loadBoard]);
 
-  const primaryQueueId = board?.queues[0]?.queue_id ?? null;
+  const allQueueIds = useMemo(
+    () => board?.queues.map((q) => q.queue_id) ?? [],
+    [board?.queues]
+  );
 
   const handleWsEvent = useCallback(
     (evt: QueueEventEnvelope) => {
@@ -89,8 +92,8 @@ export function TvDisplayStubPage() {
     [soundEnabled, loadBoard]
   );
 
-  const { status: wsStatus, mode: streamMode } = useQueueStream(
-    primaryQueueId,
+  const { status: wsStatus, mode: streamMode, liveCount } = useMultiQueueStream(
+    allQueueIds,
     handleWsEvent,
     { onRefresh: () => void loadBoard(), pollIntervalMs: 6000 }
   );
@@ -135,6 +138,11 @@ export function TvDisplayStubPage() {
               {board && <Badge variant="blue">{board.business.category}</Badge>}
               {board && <CrowdPill pin={crowdPin} compact />}
               <ConnectionBadge status={wsStatus} />
+              {allQueueIds.length > 1 && liveCount > 0 && (
+                <Badge variant="neutral">
+                  {liveCount}/{allQueueIds.length} queues live
+                </Badge>
+              )}
               {streamMode === "polling" && (
                 <Badge variant="amber">Polling Fallback</Badge>
               )}
