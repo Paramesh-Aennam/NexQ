@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -11,8 +12,8 @@ from psycopg import AsyncConnection, AsyncCursor
 from app.config import get_settings
 from app.errors import AppError
 from app.ml_predictor import classify_crowd_pin, predict_wait_mins
-from app.modules.queue.schemas import BookAppointmentRequest
-from app.security import sign_qr_token
+from app.modules.queue.schemas import BookAppointmentRequest, GuestJoinQueueRequest
+from app.security import create_ticket_session_token, hash_password, sign_qr_token
 
 
 async def get_public_queue_info(
@@ -352,6 +353,75 @@ async def join_queue(
     }, snapshot
 
 
+async def guest_join_queue(
+    conn: AsyncConnection,
+    queue_id: UUID,
+    req: GuestJoinQueueRequest,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Frictionless walk-in QR join returning a signed token scoped ONLY to the issued ticket."""
+    clean_name = (req.name or "").strip()
+    clean_phone = (req.phone or "").strip()
+    if not clean_name and not clean_phone:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Please provide at least your name or phone number to join the queue.",
+            422,
+        )
+
+    guest_tag = secrets.token_hex(6)
+    display_name = clean_name or f"Walk-In {clean_phone[-4:]}"
+    internal_email = f"walkin-{guest_tag}@guest.nexq.internal"
+    phone_value = f"WALKIN-{clean_phone}-{guest_tag}" if clean_phone else f"WALKIN-{guest_tag}"
+    pw_hash = hash_password(secrets.token_urlsafe(24))
+
+    async with conn.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT is_gatekeeper_paused FROM queues WHERE queue_id = %s;
+            """,
+            (queue_id,),
+        )
+        q_row = await cur.fetchone()
+        if q_row is None:
+            raise AppError("NOT_FOUND", "Queue not found.", 404)
+        if q_row["is_gatekeeper_paused"]:
+            raise AppError(
+                "QUEUE_GATEKEEPER_PAUSED",
+                "This queue is temporarily paused by the Queue Gatekeeper. Please try again shortly.",
+                409,
+            )
+
+        await cur.execute(
+            """
+            INSERT INTO users (name, phone, email, password_hash, role, is_guest, language)
+            VALUES (%s, %s, LOWER(%s), %s, 'CUSTOMER'::user_role, TRUE, %s::ui_language)
+            RETURNING user_id;
+            """,
+            (display_name, phone_value[:30], internal_email, pw_hash, req.language),
+        )
+        user_id = (await cur.fetchone())["user_id"]
+
+        await cur.execute(
+            """
+            INSERT INTO customer_profiles (user_id, on_time_streak, loyalty_points, badges, preferences)
+            VALUES (%s, 0, 0, '[]'::jsonb, '{"audio_chime": true}'::jsonb)
+            RETURNING customer_id;
+            """,
+            (user_id,),
+        )
+        customer_id = (await cur.fetchone())["customer_id"]
+
+    await conn.commit()
+
+    result, snapshot = await join_queue(conn, customer_id, queue_id, req.is_priority_pass)
+    ticket_id = result["ticket"]["ticket_id"]
+    ticket_token = create_ticket_session_token(ticket_id, customer_id, queue_id)
+    result["ticket_token"] = ticket_token
+    result["token_type"] = "bearer"
+    result["scope"] = "ticket"
+    return result, snapshot
+
+
 async def list_my_tickets(conn: AsyncConnection, customer_id: UUID) -> list[dict[str, Any]]:
     async with conn.cursor() as cur:
         await cur.execute(
@@ -428,11 +498,16 @@ async def get_ticket_detail(
 
     if row is None:
         raise AppError("NOT_FOUND", "Ticket not found.", 404)
-    if user["role"] == "CUSTOMER" and row["customer_id"] != user["customer_id"]:
+    if user["role"] == "GUEST_TICKET":
+        if row["ticket_id"] != user.get("ticket_id") or row["customer_id"] != user.get("customer_id"):
+            raise AppError("FORBIDDEN", "This walk-in token is only valid for its own ticket.", 403)
+    elif user["role"] == "CUSTOMER" and row["customer_id"] != user["customer_id"]:
         raise AppError("FORBIDDEN", "You do not own this ticket.", 403)
 
+    item = _serialize_ticket(row)
+    item["counter_label"] = row["counter_label"]
     return {
-        "ticket": _serialize_ticket(row),
+        "ticket": item,
         "qr_pass": (
             {
                 "pass_id": str(row["pass_id"]),
