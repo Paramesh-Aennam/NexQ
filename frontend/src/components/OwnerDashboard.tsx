@@ -24,7 +24,7 @@ import type {
   RetrainResult,
   SectorInfo,
 } from "../types";
-import { buildQueueJoinUrl, QueueQRPosterModal } from "./QueueQRPosterModal";
+import { buildStoreJoinUrl, QueueQRPosterModal } from "./QueueQRPosterModal";
 import { Badge, Button, Card, CrowdPill, EmptyState, ErrorState, Skeleton } from "./ui";
 
 interface OwnerDashboardProps {
@@ -59,7 +59,9 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
     queue_id: string;
     queue_number: number;
     service_type: string;
+    business_id: string;
     business_name: string;
+    business_category?: string;
   } | null>(null);
   const [copiedQueueId, setCopiedQueueId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -757,7 +759,11 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
                           queue_id: q.queue_id,
                           queue_number: q.queue_number,
                           service_type: q.service_type,
+                          business_id: q.business_id,
                           business_name: q.business_name,
+                          business_category: data.businesses.find(
+                            (b) => b.business_id === q.business_id
+                          )?.category,
                         })
                       }
                     >
@@ -834,21 +840,21 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
         </div>
       )}
 
-      {/* 6. QR POSTERS (Live per-queue posters + Phase 2 Lobby TV stub link) */}
+      {/* 6. QR POSTERS (Printable Counter Posters + Live Lobby TV Display link) */}
       {activeTab === "posters" && (
         <div style={{ display: "grid", gap: 16 }}>
           <Card>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 18 }}>{t("qrJoin.posterTitle")}s</h3>
+                <h3 style={{ margin: 0, fontSize: 18 }}>Printable Counter QR Posters</h3>
                 <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-                  Download print-ready PNG posters so walk-in customers can scan and join as Guest, Sign In, or Register.
+                  Encodes <code className="mono">/join/:storeId</code> with 3-step scan instructions, crowd legend, A4 print view, and PNG/SVG download.
                 </div>
               </div>
               {data.businesses[0] && (
-                <Link to={`/tv/${data.businesses[0].business_id}`}>
-                  <Button variant="secondary" size="sm">
-                    <Tv size={15} /> Lobby TV Stub (Phase 2)
+                <Link to={`/tv/${data.businesses[0].business_id}`} target="_blank">
+                  <Button variant="primary" size="sm">
+                    <Tv size={15} /> Open Lobby TV Display
                   </Button>
                 </Link>
               )}
@@ -857,7 +863,10 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
 
           <div className="grid-3">
             {data.queues.map((q) => {
-              const joinUrl = buildQueueJoinUrl(q.queue_id);
+              const joinUrl = buildStoreJoinUrl(q.business_id, q.queue_id);
+              const bizCategory = data.businesses.find(
+                (b) => b.business_id === q.business_id
+              )?.category;
               return (
                 <Card key={q.queue_id} style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div style={{ background: "#fff", padding: 6, borderRadius: 8, border: "1px solid var(--border)", flexShrink: 0 }}>
@@ -882,11 +891,13 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
                             queue_id: q.queue_id,
                             queue_number: q.queue_number,
                             service_type: q.service_type,
+                            business_id: q.business_id,
                             business_name: q.business_name,
+                            business_category: bizCategory,
                           })
                         }
                       >
-                        <QrCode size={13} /> Poster / PNG
+                        <QrCode size={13} /> Print / Download
                       </Button>
                       <Button
                         variant="secondary"
@@ -913,7 +924,9 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
           queueId={posterQueue.queue_id}
           queueNumber={posterQueue.queue_number}
           serviceType={posterQueue.service_type}
+          businessId={posterQueue.business_id}
           businessName={posterQueue.business_name}
+          businessCategory={posterQueue.business_category}
           onClose={() => setPosterQueue(null)}
         />
       )}

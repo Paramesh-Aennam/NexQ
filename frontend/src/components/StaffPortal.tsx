@@ -18,13 +18,21 @@ import {
 } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { CounterStatus, StaffWorkspace } from "../types";
-import { playTurnChime } from "../utils/audioChime";
-import { buildQueueJoinUrl, QueueQRPosterModal } from "./QueueQRPosterModal";
+import { playCheckInTone, playTurnChime } from "../utils/audioChime";
+import { buildStoreJoinUrl, QueueQRPosterModal } from "./QueueQRPosterModal";
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from "./ui";
 
 interface StaffPortalProps {
   token: string;
   businessId?: string;
+}
+
+type QrOutcomeKind = "valid" | "replay" | "expired" | "wrong_store" | "invalid";
+
+interface QrFeedback {
+  kind: QrOutcomeKind;
+  headline: string;
+  detail: string;
 }
 
 export function StaffPortal({ token, businessId }: StaffPortalProps) {
@@ -34,7 +42,7 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
   const [error, setError] = useState<string | null>(null);
   const [recallNotice, setRecallNotice] = useState<string | null>(null);
   const [manualToken, setManualToken] = useState("");
-  const [qrResult, setQrResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [qrResult, setQrResult] = useState<QrFeedback | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [posterQueue, setPosterQueue] = useState<StaffWorkspace["queues"][number] | null>(null);
   const [copiedQueueId, setCopiedQueueId] = useState<string | null>(null);
@@ -75,20 +83,53 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
     setQrResult(null);
     try {
       const res = await api.verifyQR(token, qrToken.trim());
+      playCheckInTone("valid");
       setQrResult({
-        ok: true,
-        text: `VERIFIED: ${res.customer_name} (${res.ticket_id ?? res.appointment_id}) · +${res.points_awarded} pts · Streak ${res.on_time_streak}`,
+        kind: "valid",
+        headline: "VALID CHECK-IN",
+        detail: `${res.customer_name} (${res.ticket_id ?? res.appointment_id}) · +${res.points_awarded} pts · Streak ${res.on_time_streak}`,
       });
       setManualToken("");
       await loadWorkspace();
     } catch (err) {
-      setQrResult({
-        ok: false,
-        text:
-          err instanceof ApiError
-            ? `REJECTED (${err.code}): ${err.message}`
-            : "QR verification failed.",
-      });
+      if (err instanceof ApiError) {
+        if (err.code === "QR_REPLAY_DETECTED") {
+          playCheckInTone("replay");
+          setQrResult({
+            kind: "replay",
+            headline: "ALREADY USED (REPLAY REJECTED)",
+            detail: err.message,
+          });
+        } else if (err.code === "QR_EXPIRED") {
+          playCheckInTone("expired");
+          setQrResult({
+            kind: "expired",
+            headline: "EXPIRED TOKEN",
+            detail: err.message,
+          });
+        } else if (err.status === 403 || err.code === "FORBIDDEN") {
+          playCheckInTone("wrong_store");
+          setQrResult({
+            kind: "wrong_store",
+            headline: "WRONG STORE",
+            detail: "This QR pass belongs to a different business and cannot be verified here.",
+          });
+        } else {
+          playCheckInTone("invalid");
+          setQrResult({
+            kind: "invalid",
+            headline: `INVALID QR (${err.code})`,
+            detail: err.message,
+          });
+        }
+      } else {
+        playCheckInTone("invalid");
+        setQrResult({
+          kind: "invalid",
+          headline: "VERIFICATION FAILED",
+          detail: "Couldn't reach the verification server. Please retry.",
+        });
+      }
     } finally {
       setBusy(false);
     }
@@ -443,10 +484,28 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
           </Button>
 
           {qrResult && (
-            <div className={`alert ${qrResult.ok ? "alert-success" : "alert-error"}`}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {qrResult.ok ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
-                {qrResult.text}
+            <div
+              role="status"
+              aria-live="assertive"
+              className={`alert ${
+                qrResult.kind === "valid"
+                  ? "alert-success"
+                  : qrResult.kind === "expired"
+                    ? "alert-warn"
+                    : "alert-error"
+              }`}
+              style={{ padding: 14 }}
+            >
+              <span style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                {qrResult.kind === "valid" ? (
+                  <CheckCircle2 size={22} style={{ flexShrink: 0 }} />
+                ) : (
+                  <AlertTriangle size={22} style={{ flexShrink: 0 }} />
+                )}
+                <span>
+                  <div style={{ fontWeight: 800, fontSize: 14 }}>{qrResult.headline}</div>
+                  <div style={{ fontSize: 12, fontWeight: 500, marginTop: 2 }}>{qrResult.detail}</div>
+                </span>
               </span>
             </div>
           )}
@@ -460,13 +519,13 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
             <QrCode size={18} color="var(--primary)" /> {t("qrJoin.posterTitle")}s
           </h4>
           <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            Walk-in customers scan with any phone camera to join as Guest, Sign In, or Register.
+            Walk-in customers scan with any phone camera to join via /join/{workspace.business.business_id.slice(0, 8)}…
           </span>
         </div>
 
         <div className="grid-3">
           {workspace.queues.map((q) => {
-            const joinUrl = buildQueueJoinUrl(q.queue_id);
+            const joinUrl = buildStoreJoinUrl(workspace.business.business_id, q.queue_id);
             return (
               <div
                 key={q.queue_id}
@@ -518,7 +577,9 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
           queueId={posterQueue.queue_id}
           queueNumber={posterQueue.queue_number}
           serviceType={posterQueue.service_type}
+          businessId={workspace.business.business_id}
           businessName={workspace.business.name}
+          businessCategory={workspace.business.category}
           onClose={() => setPosterQueue(null)}
         />
       )}
