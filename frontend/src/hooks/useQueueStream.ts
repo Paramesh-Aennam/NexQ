@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { QueueEventEnvelope } from "../types";
 
+export type ConnectionStatus = "live" | "reconnecting" | "offline";
+
 function buildWsUrl(queueId: string): string {
   const envWs = import.meta.env.VITE_WS_BASE_URL as string | undefined;
   if (envWs) {
@@ -13,29 +15,32 @@ function buildWsUrl(queueId: string): string {
 export function useQueueStream(
   queueId: string | null | undefined,
   onEvent: (evt: QueueEventEnvelope) => void
-): { connected: boolean } {
-  const [connected, setConnected] = useState(false);
+): { connected: boolean; status: ConnectionStatus } {
+  const [status, setStatus] = useState<ConnectionStatus>("offline");
   const callbackRef = useRef(onEvent);
   callbackRef.current = onEvent;
 
   useEffect(() => {
     if (!queueId) {
-      setConnected(false);
+      setStatus("offline");
       return;
     }
 
     let disposed = false;
+    let hasConnectedOnce = false;
     let socket: WebSocket | null = null;
     let reconnectTimer: number | null = null;
     let pingTimer: number | null = null;
 
     const connect = () => {
       if (disposed) return;
+      setStatus(hasConnectedOnce ? "reconnecting" : "reconnecting");
       socket = new WebSocket(buildWsUrl(queueId));
 
       socket.onopen = () => {
         if (disposed) return;
-        setConnected(true);
+        hasConnectedOnce = true;
+        setStatus("live");
         pingTimer = window.setInterval(() => {
           if (socket && socket.readyState === WebSocket.OPEN) {
             socket.send("ping");
@@ -55,14 +60,16 @@ export function useQueueStream(
       };
 
       socket.onclose = () => {
-        setConnected(false);
         if (pingTimer !== null) {
           window.clearInterval(pingTimer);
           pingTimer = null;
         }
-        if (!disposed) {
-          reconnectTimer = window.setTimeout(connect, 2000);
+        if (disposed) {
+          setStatus("offline");
+          return;
         }
+        setStatus("reconnecting");
+        reconnectTimer = window.setTimeout(connect, 2000);
       };
 
       socket.onerror = () => {
@@ -74,12 +81,12 @@ export function useQueueStream(
 
     return () => {
       disposed = true;
-      setConnected(false);
+      setStatus("offline");
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       if (pingTimer !== null) window.clearInterval(pingTimer);
       socket?.close();
     };
   }, [queueId]);
 
-  return { connected };
+  return { connected: status === "live", status };
 }
