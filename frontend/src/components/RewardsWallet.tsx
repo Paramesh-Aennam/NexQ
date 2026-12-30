@@ -7,6 +7,8 @@ import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from "./ui";
 
 interface RewardsWalletProps {
   token: string;
+  isGuest?: boolean;
+  onUpgradeGuest?: () => void;
   completedTickets?: TicketInfo[];
   onOpenFeedback?: (ticket: TicketInfo) => void;
   onPointsChanged: () => Promise<void>;
@@ -22,6 +24,8 @@ const ALL_BADGES = [
 
 export function RewardsWallet({
   token,
+  isGuest,
+  onUpgradeGuest,
   completedTickets = [],
   onOpenFeedback,
   onPointsChanged,
@@ -103,6 +107,15 @@ export function RewardsWallet({
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      {isGuest && onUpgradeGuest && (
+        <div className="alert alert-warn">
+          <span>{t("auth.guestBanner")}</span>
+          <Button variant="primary" size="sm" onClick={onUpgradeGuest}>
+            {t("auth.saveGuestAccount")}
+          </Button>
+        </div>
+      )}
+
       {error && (
         <ErrorState
           title="Rewards unavailable"

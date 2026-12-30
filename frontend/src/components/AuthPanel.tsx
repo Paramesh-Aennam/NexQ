@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { LogIn, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { LogIn, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { AuthResponse, UiLanguage } from "../types";
 import { Button, Card, ErrorState } from "./ui";
@@ -61,6 +61,24 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
         err instanceof ApiError
           ? err.message
           : "Demo sign-in failed. Verify the backend server is running."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuestStart = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const lang = (i18n.language as UiLanguage) || "EN";
+      const res = await api.createGuest({ name: "Walk-In Guest", language: lang });
+      onSuccess(res);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Couldn't start a guest session. Please try again."
       );
     } finally {
       setLoading(false);
@@ -170,6 +188,16 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
               : mode === "login"
                 ? t("auth.submitLogin")
                 : t("auth.submitRegister")}
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            disabled={loading}
+            onClick={() => void handleGuestStart()}
+          >
+            <UserCheck size={16} /> {t("auth.continueGuest")}
           </Button>
         </form>
 

@@ -59,7 +59,7 @@ async def _load_user_context(conn: AsyncConnection, user_id: str) -> dict[str, A
         await cur.execute(
             """
             SELECT u.user_id, u.name, u.phone, u.email, u.role::text AS role,
-                   u.language::text AS language, u.created_at,
+                   u.is_guest, u.language::text AS language, u.created_at,
                    cp.customer_id, cp.on_time_streak, cp.loyalty_points, cp.badges,
                    s.staff_id, s.business_id AS staff_business_id, s.role::text AS staff_role
             FROM users u

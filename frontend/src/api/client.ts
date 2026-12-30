@@ -6,6 +6,7 @@ import type {
   BusinessSummary,
   CounterStatus,
   OwnerDashboard,
+  PublicQueueInfo,
   QRPass,
   QueueInfo,
   RedemptionItem,
@@ -20,7 +21,7 @@ import type {
   UserRole,
 } from "../types";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   code: string;
@@ -90,6 +91,25 @@ export const api = {
 
   me: (token: string) => request<{ user: UserProfile }>("/api/v1/auth/me", {}, token),
 
+  createGuest: (payload?: { name?: string; language?: UiLanguage }) =>
+    request<AuthResponse>("/api/v1/auth/guest", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    }),
+
+  upgradeGuest: (
+    token: string,
+    payload: { name: string; email: string; phone: string; password: string }
+  ) =>
+    request<AuthResponse>(
+      "/api/v1/auth/upgrade-guest",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+      token
+    ),
+
   updateLanguage: (token: string, language: UiLanguage) =>
     request<{ user: UserProfile }>(
       "/api/v1/auth/language",
@@ -138,6 +158,9 @@ export const api = {
       queues: QueueInfo[];
       recent_reviews: BusinessReview[];
     }>(`/api/v1/businesses/${businessId}`),
+
+  getPublicQueue: (queueId: string) =>
+    request<{ queue: PublicQueueInfo }>(`/api/v1/queues/${queueId}/public`),
 
   joinQueue: (token: string, queueId: string, isPriorityPass: boolean) =>
     request<{ ticket: TicketInfo; qr_pass: QRPass }>(

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Html5Qrcode } from "html5-qrcode";
+import { QRCodeSVG } from "qrcode.react";
 import {
   AlertTriangle,
   BellRing,
   Camera,
   CheckCircle2,
+  Copy,
   Megaphone,
   PauseCircle,
   PlayCircle,
@@ -17,6 +19,7 @@ import {
 import { api, ApiError } from "../api/client";
 import type { CounterStatus, StaffWorkspace } from "../types";
 import { playTurnChime } from "../utils/audioChime";
+import { buildQueueJoinUrl, QueueQRPosterModal } from "./QueueQRPosterModal";
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from "./ui";
 
 interface StaffPortalProps {
@@ -33,6 +36,8 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
   const [manualToken, setManualToken] = useState("");
   const [qrResult, setQrResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
+  const [posterQueue, setPosterQueue] = useState<StaffWorkspace["queues"][number] | null>(null);
+  const [copiedQueueId, setCopiedQueueId] = useState<string | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
 
   const loadWorkspace = async () => {
@@ -447,6 +452,76 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
           )}
         </Card>
       </div>
+
+      {/* Per-Queue Walk-In Join QR Posters */}
+      <Card style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <h4 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 16 }}>
+            <QrCode size={18} color="var(--primary)" /> {t("qrJoin.posterTitle")}s
+          </h4>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+            Walk-in customers scan with any phone camera to join as Guest, Sign In, or Register.
+          </span>
+        </div>
+
+        <div className="grid-3">
+          {workspace.queues.map((q) => {
+            const joinUrl = buildQueueJoinUrl(q.queue_id);
+            return (
+              <div
+                key={q.queue_id}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-md)",
+                  padding: 12,
+                  background: "var(--surface-alt)",
+                  display: "flex",
+                  gap: 12,
+                  alignItems: "center",
+                }}
+              >
+                <div style={{ background: "#fff", padding: 6, borderRadius: 8, border: "1px solid var(--border)", flexShrink: 0 }}>
+                  <QRCodeSVG value={joinUrl} size={70} level="M" />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                    #{q.queue_number} · {q.service_type}
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>
+                    {q.waiting_count} waiting
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <Button variant="primary" size="sm" onClick={() => setPosterQueue(q)}>
+                      <QrCode size={13} /> Poster / PNG
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(joinUrl).catch(() => {});
+                        setCopiedQueueId(q.queue_id);
+                        window.setTimeout(() => setCopiedQueueId(null), 1500);
+                      }}
+                    >
+                      <Copy size={13} /> {copiedQueueId === q.queue_id ? t("ticket.copied") : "Link"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {posterQueue && (
+        <QueueQRPosterModal
+          queueId={posterQueue.queue_id}
+          queueNumber={posterQueue.queue_number}
+          serviceType={posterQueue.service_type}
+          businessName={workspace.business.name}
+          onClose={() => setPosterQueue(null)}
+        />
+      )}
     </div>
   );
 }

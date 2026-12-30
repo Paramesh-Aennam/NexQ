@@ -19,6 +19,7 @@ export interface UserProfile {
   phone: string;
   email: string;
   role: UserRole;
+  is_guest?: boolean;
   language: UiLanguage;
   customer_id?: string | null;
   on_time_streak?: number | null;
@@ -27,6 +28,27 @@ export interface UserProfile {
   staff_id?: string | null;
   staff_business_id?: string | null;
   staff_role?: string | null;
+}
+
+export interface PublicQueueInfo {
+  queue_id: string;
+  queue_number: number;
+  service_type: string;
+  is_gatekeeper_paused: boolean;
+  waiting_count: number;
+  active_counters: number;
+  est_wait_mins: number;
+  crowd_pin: CrowdPin;
+  ml_mode: "MODEL" | "COLD_START";
+  join_path: string;
+  business_id: string;
+  business_name: string;
+  category: BusinessCategory;
+  address: string;
+  is_open: boolean;
+  operating_hours: string;
+  reputation_score: number;
+  total_ratings: number;
 }
 
 export interface AuthResponse {

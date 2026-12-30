@@ -6,7 +6,7 @@ export type ConnectionStatus = "live" | "reconnecting" | "offline";
 function buildWsUrl(queueId: string): string {
   const envWs = import.meta.env.VITE_WS_BASE_URL as string | undefined;
   if (envWs) {
-    return `${envWs.replace(/\/$/, "")}/api/v1/ws/queues/${queueId}`;
+    return `${envWs.replace(/\/+$/, "")}/api/v1/ws/queues/${queueId}`;
   }
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/api/v1/ws/queues/${queueId}`;

@@ -15,6 +15,96 @@ from app.modules.queue.schemas import BookAppointmentRequest
 from app.security import sign_qr_token
 
 
+async def get_public_queue_info(
+    conn: AsyncConnection,
+    queue_id: UUID,
+) -> dict[str, Any]:
+    """Return public queue & venue info for Walk-In QR join links."""
+    async with conn.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT
+                q.queue_id,
+                q.queue_number,
+                q.service_type,
+                q.service_type_code,
+                q.default_service_mins,
+                q.rolling_avg_service_mins,
+                q.is_gatekeeper_paused,
+                b.business_id,
+                b.name AS business_name,
+                b.category::text AS category,
+                b.address,
+                b.is_open,
+                b.operating_hours,
+                b.reputation_score,
+                b.total_ratings,
+                COALESCE(wt.cnt, 0)::int AS waiting_count,
+                COALESCE(ac.cnt, 0)::int AS active_counters,
+                COALESCE(sl.cnt, 0)::int AS completed_logs_count
+            FROM queues q
+            JOIN businesses b ON b.business_id = q.business_id
+            LEFT JOIN (
+                SELECT queue_id, COUNT(*) AS cnt
+                FROM queue_tickets
+                WHERE status = 'WAITING'
+                GROUP BY queue_id
+            ) wt ON wt.queue_id = q.queue_id
+            LEFT JOIN (
+                SELECT queue_id, COUNT(*) AS cnt
+                FROM counters
+                WHERE status = 'ACTIVE'
+                GROUP BY queue_id
+            ) ac ON ac.queue_id = q.queue_id
+            LEFT JOIN (
+                SELECT queue_id, COUNT(*) AS cnt
+                FROM service_logs_and_feedback
+                GROUP BY queue_id
+            ) sl ON sl.queue_id = q.queue_id
+            WHERE q.queue_id = %s;
+            """,
+            (queue_id,),
+        )
+        row = await cur.fetchone()
+
+    if row is None:
+        raise AppError("NOT_FOUND", "Queue not found.", 404)
+
+    waiting = int(row["waiting_count"])
+    active_cnt = int(row["active_counters"])
+    est_wait, ml_mode = predict_wait_mins(
+        queue_id=row["queue_id"],
+        people_ahead=waiting,
+        active_counters=active_cnt,
+        service_type_code=int(row["service_type_code"]),
+        default_service_mins=float(row["default_service_mins"]),
+        rolling_avg_service_mins=float(row["rolling_avg_service_mins"]),
+        completed_logs_count=int(row["completed_logs_count"]),
+    )
+    return {
+        "queue": {
+            "queue_id": str(row["queue_id"]),
+            "queue_number": int(row["queue_number"]),
+            "service_type": row["service_type"],
+            "is_gatekeeper_paused": bool(row["is_gatekeeper_paused"]),
+            "waiting_count": waiting,
+            "active_counters": active_cnt,
+            "est_wait_mins": est_wait,
+            "crowd_pin": classify_crowd_pin(waiting, est_wait),
+            "ml_mode": ml_mode,
+            "join_path": f"/?join_queue={row['queue_id']}",
+            "business_id": str(row["business_id"]),
+            "business_name": row["business_name"],
+            "category": row["category"],
+            "address": row["address"],
+            "is_open": bool(row["is_open"]),
+            "operating_hours": row["operating_hours"],
+            "reputation_score": float(row["reputation_score"]),
+            "total_ratings": int(row["total_ratings"]),
+        }
+    }
+
+
 async def recalculate_queue_positions(
     cur: AsyncCursor[Any],
     queue_id: UUID | str,

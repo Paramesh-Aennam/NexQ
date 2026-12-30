@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { QRCodeSVG } from "qrcode.react";
 import {
   BarChart3,
   BrainCircuit,
   Building2,
   Clock,
+  Copy,
   Layers,
   PlusCircle,
   QrCode,
@@ -22,6 +24,7 @@ import type {
   RetrainResult,
   SectorInfo,
 } from "../types";
+import { buildQueueJoinUrl, QueueQRPosterModal } from "./QueueQRPosterModal";
 import { Badge, Button, Card, CrowdPill, EmptyState, ErrorState, Skeleton } from "./ui";
 
 interface OwnerDashboardProps {
@@ -52,6 +55,13 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
   const [sectors, setSectors] = useState<SectorInfo[]>([]);
   const [retrainingId, setRetrainingId] = useState<string | null>(null);
   const [lastRetrain, setLastRetrain] = useState<Record<string, RetrainResult>>({});
+  const [posterQueue, setPosterQueue] = useState<{
+    queue_id: string;
+    queue_number: number;
+    service_type: string;
+    business_name: string;
+  } | null>(null);
+  const [copiedQueueId, setCopiedQueueId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -267,7 +277,6 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
             </Card>
           </div>
 
-          {/* Wait-Time & Traffic Chart */}
           <Card>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
               <div>
@@ -739,15 +748,31 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
                       #{q.queue_number} · {q.service_type}
                     </div>
                   </div>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={retrainingId === q.queue_id}
-                    onClick={() => void handleRetrain(q.queue_id)}
-                  >
-                    <RefreshCw size={15} />
-                    {retrainingId === q.queue_id ? t("owner.retraining") : t("owner.retrainBtn")}
-                  </Button>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        setPosterQueue({
+                          queue_id: q.queue_id,
+                          queue_number: q.queue_number,
+                          service_type: q.service_type,
+                          business_name: q.business_name,
+                        })
+                      }
+                    >
+                      <QrCode size={14} /> Walk-In Join QR
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={retrainingId === q.queue_id}
+                      onClick={() => void handleRetrain(q.queue_id)}
+                    >
+                      <RefreshCw size={15} />
+                      {retrainingId === q.queue_id ? t("owner.retraining") : t("owner.retrainBtn")}
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="grid-4">
@@ -809,33 +834,88 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
         </div>
       )}
 
-      {/* 6. QR POSTERS (Phase 2 Placeholder) */}
+      {/* 6. QR POSTERS (Live per-queue posters + Phase 2 Lobby TV stub link) */}
       {activeTab === "posters" && (
-        <Card elevated padding="lg">
-          <EmptyState
-            icon={<QrCode size={28} />}
-            title="Walk-In QR Posters & Lobby TV (Phase 2)"
-            description="Print-ready table tents, storefront join posters, and live lobby TV displays will ship in Phase 2. Preview the reserved routes for your venues below."
-            action={
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-                {data.businesses[0] && (
-                  <>
-                    <Link to={`/join/${data.businesses[0].business_id}`}>
-                      <Button variant="primary">
-                        <QrCode size={16} /> Preview /join Stub
-                      </Button>
-                    </Link>
-                    <Link to={`/tv/${data.businesses[0].business_id}`}>
-                      <Button variant="secondary">
-                        <Tv size={16} /> Preview /tv Stub
-                      </Button>
-                    </Link>
-                  </>
-                )}
+        <div style={{ display: "grid", gap: 16 }}>
+          <Card>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18 }}>{t("qrJoin.posterTitle")}s</h3>
+                <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                  Download print-ready PNG posters so walk-in customers can scan and join as Guest, Sign In, or Register.
+                </div>
               </div>
-            }
-          />
-        </Card>
+              {data.businesses[0] && (
+                <Link to={`/tv/${data.businesses[0].business_id}`}>
+                  <Button variant="secondary" size="sm">
+                    <Tv size={15} /> Lobby TV Stub (Phase 2)
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </Card>
+
+          <div className="grid-3">
+            {data.queues.map((q) => {
+              const joinUrl = buildQueueJoinUrl(q.queue_id);
+              return (
+                <Card key={q.queue_id} style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                  <div style={{ background: "#fff", padding: 6, borderRadius: 8, border: "1px solid var(--border)", flexShrink: 0 }}>
+                    <QRCodeSVG value={joinUrl} size={74} level="M" />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--primary-text)" }}>
+                      {q.business_name}
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>
+                      #{q.queue_number} · {q.service_type}
+                    </div>
+                    <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>
+                      {q.waiting_count} waiting
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() =>
+                          setPosterQueue({
+                            queue_id: q.queue_id,
+                            queue_number: q.queue_number,
+                            service_type: q.service_type,
+                            business_name: q.business_name,
+                          })
+                        }
+                      >
+                        <QrCode size={13} /> Poster / PNG
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(joinUrl).catch(() => {});
+                          setCopiedQueueId(q.queue_id);
+                          window.setTimeout(() => setCopiedQueueId(null), 1500);
+                        }}
+                      >
+                        <Copy size={13} /> {copiedQueueId === q.queue_id ? t("ticket.copied") : "Link"}
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {posterQueue && (
+        <QueueQRPosterModal
+          queueId={posterQueue.queue_id}
+          queueNumber={posterQueue.queue_number}
+          serviceType={posterQueue.service_type}
+          businessName={posterQueue.business_name}
+          onClose={() => setPosterQueue(null)}
+        />
       )}
     </div>
   );

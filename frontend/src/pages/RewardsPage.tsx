@@ -4,13 +4,22 @@ import { Award, LogIn, Star } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import { CustomerLayout } from "../components/layout/CustomerLayout";
 import { RewardsWallet } from "../components/RewardsWallet";
+import { UpgradeGuestModal } from "../components/UpgradeGuestModal";
 import { Button, Card, EmptyState, ErrorState, Modal, Skeleton } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import type { TicketInfo } from "../types";
 
 export function RewardsPage() {
-  const { token, user, authLoading, tickets, refreshCustomerState } = useAuth();
+  const {
+    token,
+    user,
+    authLoading,
+    tickets,
+    refreshCustomerState,
+    handleAuthSuccess,
+  } = useAuth();
   const [feedbackTicket, setFeedbackTicket] = useState<TicketInfo | null>(null);
+  const [showUpgradeGuest, setShowUpgradeGuest] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,6 +93,8 @@ export function RewardsPage() {
           )}
           <RewardsWallet
             token={token}
+            isGuest={Boolean(user.is_guest)}
+            onUpgradeGuest={() => setShowUpgradeGuest(true)}
             completedTickets={tickets}
             onOpenFeedback={(tk) => {
               setRating(5);
@@ -92,6 +103,18 @@ export function RewardsPage() {
             }}
             onPointsChanged={() => refreshCustomerState()}
           />
+          {showUpgradeGuest && user.is_guest && (
+            <UpgradeGuestModal
+              token={token}
+              user={user}
+              onUpgraded={(auth) => {
+                void handleAuthSuccess(auth).then(() => {
+                  setSuccess("Guest session upgraded! Your points and vouchers are now saved permanently.");
+                });
+              }}
+              onClose={() => setShowUpgradeGuest(false)}
+            />
+          )}
         </div>
       )}
 

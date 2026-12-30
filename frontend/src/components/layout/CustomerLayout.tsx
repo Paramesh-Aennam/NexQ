@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Award, LogIn, LogOut, MapPin, Ticket, User } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { QueueQRJoinModal } from "../QueueQRJoinModal";
+import { UpgradeGuestModal } from "../UpgradeGuestModal";
 import { Badge, Button, ConnectionBadge, LanguageSwitcher, ThemeToggle } from "../ui";
 
 export function CustomerLayout({
@@ -15,6 +17,7 @@ export function CustomerLayout({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const {
+    token,
     user,
     activeTicket,
     wsStatus,
@@ -22,7 +25,24 @@ export function CustomerLayout({
     setToast,
     logout,
     switchLanguage,
+    handleAuthSuccess,
+    registerJoinedTicket,
   } = useAuth();
+
+  const [scannedQueueId, setScannedQueueId] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("join_queue");
+  });
+  const [showUpgradeGuest, setShowUpgradeGuest] = useState(false);
+
+  const clearScannedQueueParam = () => {
+    setScannedQueueId(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("join_queue")) {
+      url.searchParams.delete("join_queue");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
+  };
 
   const ticketPath = activeTicket ? `/ticket/${activeTicket.ticket_id}` : "/ticket/active";
   const accountPath = "/login";
@@ -81,8 +101,9 @@ export function CustomerLayout({
 
           {user ? (
             <div className="desktop-only" style={{ alignItems: "center", gap: 8 }}>
-              <Badge variant="blue">
+              <Badge variant={user.is_guest ? "amber" : "blue"}>
                 {user.name}
+                {user.is_guest ? " (GUEST)" : ""}
                 {user.role === "CUSTOMER" &&
                   user.loyalty_points !== null &&
                   user.loyalty_points !== undefined &&
@@ -108,6 +129,25 @@ export function CustomerLayout({
           )}
         </div>
       </header>
+
+      {/* Guest Session Upgrade Banner */}
+      {user?.is_guest && token && !flush && (
+        <div style={{ maxWidth: 1380, width: "100%", margin: "12px auto 0", padding: "0 16px" }}>
+          <div className="alert alert-warn">
+            <span>{t("auth.guestBanner")}</span>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button variant="primary" size="sm" onClick={() => setShowUpgradeGuest(true)}>
+                {t("auth.saveGuestAccount")}
+              </Button>
+              <Link to="/login">
+                <Button variant="secondary" size="sm">
+                  {t("nav.signIn")}
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="toast-container" role="status" aria-live="polite">
@@ -155,6 +195,45 @@ export function CustomerLayout({
           <span>Account</span>
         </NavLink>
       </nav>
+
+      {/* Per-Queue Walk-In QR Join Modal (triggered by /?join_queue=<id>) */}
+      {scannedQueueId && (
+        <QueueQRJoinModal
+          queueId={scannedQueueId}
+          token={token}
+          user={user}
+          onAuthAndJoined={async (auth, tk, qr) => {
+            await handleAuthSuccess(auth);
+            registerJoinedTicket(tk, qr);
+            clearScannedQueueParam();
+            navigate(`/ticket/${tk.ticket_id}`);
+          }}
+          onAuthOnly={async (auth) => {
+            await handleAuthSuccess(auth);
+          }}
+          onJoinedExisting={(tk, qr) => {
+            registerJoinedTicket(tk, qr);
+            clearScannedQueueParam();
+            navigate(`/ticket/${tk.ticket_id}`);
+          }}
+          onLogoutForSwitch={logout}
+          onClose={clearScannedQueueParam}
+        />
+      )}
+
+      {/* Guest Account Upgrade Modal */}
+      {showUpgradeGuest && token && user?.is_guest && (
+        <UpgradeGuestModal
+          token={token}
+          user={user}
+          onUpgraded={(auth) => {
+            void handleAuthSuccess(auth).then(() => {
+              setToast("Guest session upgraded! Your active ticket & points are saved permanently.");
+            });
+          }}
+          onClose={() => setShowUpgradeGuest(false)}
+        />
+      )}
     </div>
   );
 }
