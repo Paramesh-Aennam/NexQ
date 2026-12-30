@@ -11,3 +11,4 @@ export { ThemeToggle } from "./ThemeToggle";
 export { LanguageSwitcher } from "./LanguageSwitcher";
 export { ConnectionBadge } from "./ConnectionBadge";
 export { ErrorState } from "./ErrorState";
+export { ColdStartBanner } from "./ColdStartBanner";

@@ -166,7 +166,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const { connected: wsConnected, status: wsStatus } = useQueueStream(
     activeTicket?.queue_id ?? null,
-    handleQueueEvent
+    handleQueueEvent,
+    {
+      onRefresh: () => {
+        if (token && user?.role === "CUSTOMER") {
+          void refreshCustomerState(token, user.role);
+        }
+      },
+    }
   );
 
   const switchLanguage = useCallback(

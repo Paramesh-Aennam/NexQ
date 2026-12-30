@@ -5,7 +5,7 @@ import { Award, LogIn, LogOut, MapPin, Ticket, User } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { QueueQRJoinModal } from "../QueueQRJoinModal";
 import { UpgradeGuestModal } from "../UpgradeGuestModal";
-import { Badge, Button, ConnectionBadge, LanguageSwitcher, ThemeToggle } from "../ui";
+import { Badge, Button, ColdStartBanner, ConnectionBadge, LanguageSwitcher, ThemeToggle } from "../ui";
 
 export function CustomerLayout({
   flush = false,
@@ -148,6 +148,8 @@ export function CustomerLayout({
           </div>
         </div>
       )}
+
+      <ColdStartBanner />
 
       {toast && (
         <div className="toast-container" role="status" aria-live="polite">

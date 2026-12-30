@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { BarChart3, Building2, LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { Badge, Button, LanguageSwitcher, ThemeToggle } from "../ui";
+import { Badge, Button, ColdStartBanner, LanguageSwitcher, ThemeToggle } from "../ui";
 
 export function WorkspaceLayout({
   title,
@@ -82,6 +82,8 @@ export function WorkspaceLayout({
           </Button>
         </div>
       </header>
+
+      <ColdStartBanner />
 
       <main className="main-content" style={{ paddingBottom: 32 }}>
         {children}

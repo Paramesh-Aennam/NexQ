@@ -319,3 +319,52 @@ export interface QueueEventEnvelope {
   timestamp: string;
   data: Record<string, unknown>;
 }
+
+export interface GuestJoinResponse {
+  ticket: TicketInfo;
+  qr_pass: QRPass;
+  ticket_token: string;
+  token_type: string;
+  scope: "ticket";
+}
+
+export interface StoreTvBoard {
+  business: {
+    business_id: string;
+    name: string;
+    category: BusinessCategory;
+    address: string;
+    is_open: boolean;
+    operating_hours: string;
+  };
+  now_serving: Array<{
+    ticket_id: string;
+    queue_id: string;
+    queue_number: number;
+    service_type: string;
+    counter_id: number | null;
+    counter_label: string;
+    is_priority_pass: boolean;
+    called_at: string | null;
+  }>;
+  next_in_line: Array<{
+    ticket_id: string;
+    queue_id: string;
+    queue_number: number;
+    service_type: string;
+    position_in_line: number;
+    est_wait_mins: number;
+    is_priority_pass: boolean;
+  }>;
+  queues: Array<{
+    queue_id: string;
+    queue_number: number;
+    service_type: string;
+    waiting_count: number;
+    active_counters: number;
+    est_wait_mins: number;
+    crowd_pin: CrowdPin;
+    is_gatekeeper_paused: boolean;
+  }>;
+  updated_at: string;
+}
