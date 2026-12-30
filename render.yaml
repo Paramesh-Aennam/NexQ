@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: nexq-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/v1/ping
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_POOL_MIN_SIZE
+        value: "1"
+      - key: DB_POOL_MAX_SIZE
+        value: "10"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "1440"
+      - key: QR_EXPIRY_MINUTES
+        value: "120"
+      - key: MODELS_DIR
+        value: /app/models
+      - key: CORS_ORIGINS
+        sync: false
