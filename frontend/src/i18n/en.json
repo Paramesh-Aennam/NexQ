@@ -77,7 +77,14 @@
     "crowdAmber": "Moderate Crowd",
     "crowdRed": "Peak Crowd",
     "recentReviews": "Recent Visitor Reviews",
-    "selectVenuePrompt": "Select a venue pin on the map or list to join a queue or book a slot."
+    "selectVenuePrompt": "Select a venue pin on the map or list to join a queue or book a slot.",
+    "useMyLocation": "Use My Location",
+    "locating": "Detecting GPS…",
+    "liveGps": "Live GPS",
+    "defaultCenter": "Default Center (Hyderabad)",
+    "locationDenied": "Location permission blocked — using default center.",
+    "locationUnsupported": "Geolocation unavailable in this browser — using default center.",
+    "resetToDemoCity": "Demo City (Hyderabad)"
   },
   "ticket": {
     "activeTicket": "Active Digital Ticket",
