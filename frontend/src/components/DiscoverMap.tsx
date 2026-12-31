@@ -85,13 +85,60 @@ function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng:
   return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-function createCrowdIcon(pin: CrowdPin, waiting: number) {
+const PIN_RING_COLOR: Record<CrowdPin, string> = {
+  GREEN: "rgba(22, 163, 74, 0.45)",
+  AMBER: "rgba(217, 119, 6, 0.48)",
+  RED: "rgba(220, 38, 38, 0.48)",
+};
+
+function getCategoryPinSvg(category: string): string {
+  const c = category.trim().toUpperCase();
+  // Crisp 14x14 white SVG glyphs tailored to NexQ business sectors
+  if (c === "HOSPITAL" || /CLINIC|MED|PHARM|HEALTH/.test(c)) {
+    return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>`;
+  }
+  if (c === "BANK" || /FINANC|CREDIT/.test(c)) {
+    return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M5 10v11"/><path d="M10 10v11"/><path d="M14 10v11"/><path d="M19 10v11"/></svg>`;
+  }
+  if (c === "SALON" || /SPA|BARBER|GROOM/.test(c)) {
+    return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>`;
+  }
+  if (c === "RESTAURANT" || /FOOD|CAFE|DINING|BAKERY/.test(c)) {
+    return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`;
+  }
+  if (c === "RETAIL" || /SHOP|MART|SUPERMARKET|GROCERY/.test(c)) {
+    return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`;
+  }
+  if (c === "TECH" || /REPAIR|IT|ELECTRONIC|COMPUT/.test(c)) {
+    return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M9 2v3"/><path d="M15 2v3"/><path d="M9 19v3"/><path d="M15 19v3"/><path d="M2 9h3"/><path d="M2 15h3"/><path d="M19 9h3"/><path d="M19 15h3"/></svg>`;
+  }
+  // Standard Storefront symbol fallback for custom business sectors
+  return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>`;
+}
+
+function createCrowdIcon(
+  pin: CrowdPin,
+  category: string,
+  waiting: number,
+  options?: { selected?: boolean; paused?: boolean; open?: boolean }
+) {
+  const safeWaiting = Number.isFinite(waiting) ? Math.max(0, Math.round(waiting)) : 0;
+  const color = PIN_COLOR[pin] ?? PIN_COLOR.AMBER;
+  const ring = PIN_RING_COLOR[pin] ?? PIN_RING_COLOR.AMBER;
+  const classes = [
+    "venue-pin-shell",
+    options?.selected ? "venue-pin-selected" : "",
+    options?.paused || options?.open === false ? "venue-pin-muted" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return L.divIcon({
     className: "crowd-pin-marker",
-    html: `<div class="crowd-pin-bubble" style="background:${PIN_COLOR[pin]}"><span>${waiting}</span></div>`,
-    iconSize: [36, 36],
-    iconAnchor: [18, 36],
-    popupAnchor: [0, -32],
+    html: `<div class="${classes}"><div class="venue-pin-pill" style="--pin-accent:${color};--pin-ring:${ring}"><span class="venue-pin-emblem" style="background:${color}">${getCategoryPinSvg(category)}</span><span class="venue-pin-count">${safeWaiting}</span></div><span class="venue-pin-pointer" style="--pin-accent:${color}"></span></div>`,
+    iconSize: [68, 40],
+    iconAnchor: [34, 40],
+    popupAnchor: [0, -40],
   });
 }
 
@@ -183,6 +230,7 @@ export function DiscoverMap({
     }
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activePopupId, setActivePopupId] = useState<string | null>(null);
   const [mapFocus, setMapFocus] = useState<{ lat: number; lng: number } | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [joiningQueueId, setJoiningQueueId] = useState<string | null>(null);
@@ -190,6 +238,7 @@ export function DiscoverMap({
   const [actionError, setActionError] = useState<string | null>(null);
   const [alreadyInQueue, setAlreadyInQueue] = useState(false);
 
+  const activePopupIdRef = useRef<string | null>(null);
   const locationModeRef = useRef<"gps" | "demo">("gps");
   const lastCenterRef = useRef<GeoCoords>(DEFAULT_CENTER);
   const lastAccuracyRef = useRef<number>(Infinity);
@@ -403,6 +452,35 @@ export function DiscoverMap({
         b.queues.some((qu) => qu.service_type.toLowerCase().includes(q))
     );
   }, [businesses, searchQuery]);
+
+  useEffect(() => {
+    if (
+      activePopupId &&
+      activePopupId !== "__user__" &&
+      !filteredBusinesses.some((b) => b.business_id === activePopupId)
+    ) {
+      activePopupIdRef.current = null;
+      setActivePopupId(null);
+    }
+  }, [activePopupId, filteredBusinesses]);
+
+  const userLocationIcon = useMemo(() => createUserLocationIcon(), []);
+
+  const pinIconsById = useMemo(() => {
+    const map = new Map<string, L.DivIcon>();
+    for (const b of filteredBusinesses) {
+      const allPaused = b.queues.length > 0 && b.queues.every((q) => q.is_gatekeeper_paused);
+      map.set(
+        b.business_id,
+        createCrowdIcon(b.crowd_pin, b.category, b.waiting_count, {
+          selected: selectedId === b.business_id,
+          paused: allPaused,
+          open: b.is_open,
+        })
+      );
+    }
+    return map;
+  }, [filteredBusinesses, selectedId]);
 
   const handleQuickJoin = async (biz: BusinessSummary) => {
     const primaryQueue =
@@ -618,16 +696,29 @@ export function DiscoverMap({
               )}
               <Marker
                 position={[userLocation.lat, userLocation.lng]}
-                icon={createUserLocationIcon()}
+                icon={userLocationIcon}
+                eventHandlers={{
+                  popupopen: () => {
+                    activePopupIdRef.current = "__user__";
+                    setActivePopupId("__user__");
+                  },
+                  popupclose: () => {
+                    setActivePopupId((prev) => {
+                      const next = prev === "__user__" ? null : prev;
+                      activePopupIdRef.current = next;
+                      return next;
+                    });
+                  },
+                }}
               >
                 <Popup>
-                  <div style={{ minWidth: 165, color: "#0f172a" }}>
-                    <strong>Your Current Location</strong>
-                    <div className="mono" style={{ fontSize: 11, color: "#475569", marginTop: 3 }}>
+                  <div className="venue-popup-card" style={{ minWidth: 165 }}>
+                    <strong className="venue-popup-title">Your Current Location</strong>
+                    <div className="mono venue-popup-meta" style={{ fontSize: 11, marginTop: 3 }}>
                       {userLocation.lat.toFixed(5)}, {userLocation.lng.toFixed(5)}
                     </div>
                     {userLocation.accuracy && (
-                      <div style={{ fontSize: 11, color: "#2563eb", fontWeight: 600, marginTop: 2 }}>
+                      <div className="venue-popup-accent" style={{ fontSize: 11, fontWeight: 600, marginTop: 2 }}>
                         Accuracy: ±{Math.round(userLocation.accuracy)} m
                       </div>
                     )}
@@ -641,28 +732,93 @@ export function DiscoverMap({
             const primaryQueue = b.queues[0];
             const totalActiveCounters = b.queues.reduce((sum, q) => sum + q.active_counters, 0);
             const allPaused = b.queues.length > 0 && b.queues.every((q) => q.is_gatekeeper_paused);
+            const isSelected = selectedId === b.business_id;
+            const pinIcon = pinIconsById.get(b.business_id);
 
             return (
               <Marker
                 key={b.business_id}
                 position={[b.lat, b.lng]}
-                icon={createCrowdIcon(b.crowd_pin, b.waiting_count)}
+                zIndexOffset={isSelected ? 500 : 0}
+                icon={pinIcon}
                 eventHandlers={{
-                  click: () => {
+                  mouseover: (e) => {
+                    if (activePopupIdRef.current !== null) {
+                      e.target.closeTooltip();
+                    }
+                  },
+                  tooltipopen: (e) => {
+                    if (activePopupIdRef.current !== null) {
+                      e.target.closeTooltip();
+                    }
+                  },
+                  click: (e) => {
+                    e.target.closeTooltip();
+                    activePopupIdRef.current = b.business_id;
+                    setActivePopupId(b.business_id);
                     setSelectedId(b.business_id);
                     setSheetExpanded(true);
                   },
+                  popupopen: (e) => {
+                    e.target.closeTooltip();
+                    activePopupIdRef.current = b.business_id;
+                    setActivePopupId(b.business_id);
+                  },
+                  popupclose: () => {
+                    setActivePopupId((prev) => {
+                      const next = prev === b.business_id ? null : prev;
+                      activePopupIdRef.current = next;
+                      return next;
+                    });
+                  },
                 }}
               >
-                <Tooltip
-                  direction="top"
-                  offset={[0, -34]}
-                  opacity={1}
-                  className="venue-hover-tooltip"
-                >
-                  <div className="venue-hover-card">
-                    <div className="venue-hover-head">
-                      <span className="venue-hover-title">{b.name}</span>
+                {activePopupId === null && (
+                  <Tooltip
+                    direction="top"
+                    offset={[0, -40]}
+                    opacity={1}
+                    className="venue-hover-tooltip"
+                  >
+                    <div className="venue-hover-card">
+                      <div className="venue-hover-head">
+                        <span className="venue-hover-title">{b.name}</span>
+                        <span
+                          className="venue-hover-pin-tag"
+                          style={{ background: PIN_COLOR[b.crowd_pin] }}
+                        >
+                          {b.crowd_pin}
+                        </span>
+                      </div>
+                      <div className="venue-hover-meta">
+                        <span>{b.category}</span>
+                        <span>· {b.distance_km} km</span>
+                        <span>· ★ {b.reputation_score.toFixed(1)} ({b.total_ratings})</span>
+                        <span>· {b.is_open ? "Open" : "Closed"}</span>
+                      </div>
+                      {primaryQueue && (
+                        <div className="venue-hover-service">
+                          {primaryQueue.service_type}
+                          {b.queues.length > 1 ? ` (+${b.queues.length - 1} more)` : ""}
+                        </div>
+                      )}
+                      <div className="venue-hover-stats">
+                        <span><strong>{b.waiting_count}</strong> waiting</span>
+                        <span>· <strong>~{b.est_wait_mins} min</strong></span>
+                        <span>· {totalActiveCounters} counters</span>
+                        {allPaused && <span className="venue-hover-paused">Paused</span>}
+                      </div>
+                      <div className="venue-hover-address">
+                        {b.address} · {b.operating_hours}
+                      </div>
+                      <div className="venue-hover-hint">Click pin for quick join &amp; details</div>
+                    </div>
+                  </Tooltip>
+                )}
+                <Popup>
+                  <div className="venue-popup-card">
+                    <div className="venue-popup-head">
+                      <span className="venue-popup-title">{b.name}</span>
                       <span
                         className="venue-hover-pin-tag"
                         style={{ background: PIN_COLOR[b.crowd_pin] }}
@@ -670,52 +826,30 @@ export function DiscoverMap({
                         {b.crowd_pin}
                       </span>
                     </div>
-                    <div className="venue-hover-meta">
-                      <span>{b.category}</span>
-                      <span>· {b.distance_km} km</span>
-                      <span>· ★ {b.reputation_score.toFixed(1)} ({b.total_ratings})</span>
-                      <span>· {b.is_open ? "Open" : "Closed"}</span>
-                    </div>
-                    {primaryQueue && (
-                      <div className="venue-hover-service">
-                        {primaryQueue.service_type}
-                        {b.queues.length > 1 ? ` (+${b.queues.length - 1} more)` : ""}
-                      </div>
-                    )}
-                    <div className="venue-hover-stats">
-                      <span><strong>{b.waiting_count}</strong> waiting</span>
-                      <span>· <strong>~{b.est_wait_mins} min</strong></span>
-                      <span>· {totalActiveCounters} counters</span>
-                      {allPaused && <span className="venue-hover-paused">Paused</span>}
-                    </div>
-                    <div className="venue-hover-address">
-                      {b.address} · {b.operating_hours}
-                    </div>
-                    <div className="venue-hover-hint">Click pin for quick join &amp; details</div>
-                  </div>
-                </Tooltip>
-                <Popup>
-                  <div style={{ minWidth: 190, color: "#0f172a" }}>
-                    <div style={{ fontWeight: 800, fontSize: 14 }}>{b.name}</div>
-                    <div style={{ fontSize: 12, color: "#475569", margin: "4px 0" }}>
+                    <div className="venue-popup-meta">
                       {b.category} · {b.distance_km} km · ★ {b.reputation_score.toFixed(1)}
                     </div>
-                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-                      {b.waiting_count} waiting · ~{b.est_wait_mins} min
+                    <div className="venue-popup-stats">
+                      <span>
+                        <strong>{b.waiting_count}</strong> {t("discover.waiting")} ·{" "}
+                        <strong>~{b.est_wait_mins} min</strong>
+                      </span>
+                      {allPaused && <span className="venue-hover-paused">Paused</span>}
                     </div>
-                    <div style={{ display: "flex", gap: 6 }}>
+                    <div className="venue-popup-actions">
                       <button
                         type="button"
                         className="ui-btn ui-btn-primary ui-btn-sm"
                         style={{ flex: 1, minHeight: 34, fontSize: 12 }}
+                        disabled={allPaused || !primaryQueue || joiningQueueId === primaryQueue?.queue_id}
                         onClick={() => void handleQuickJoin(b)}
                       >
-                        Join
+                        {joiningQueueId === primaryQueue?.queue_id ? "Joining…" : "Join"}
                       </button>
                       <Link
                         to={`/store/${b.business_id}`}
                         className="ui-btn ui-btn-secondary ui-btn-sm"
-                        style={{ flex: 1, minHeight: 34, fontSize: 12, color: "#0f172a", background: "#f1f5f9" }}
+                        style={{ flex: 1, minHeight: 34, fontSize: 12 }}
                       >
                         Details
                       </Link>
