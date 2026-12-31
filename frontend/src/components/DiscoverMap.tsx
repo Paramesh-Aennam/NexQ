@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import L from "leaflet";
@@ -6,7 +6,9 @@ import "leaflet/dist/leaflet.css";
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import {
   Clock,
+  LocateFixed,
   MapPin,
+  Navigation,
   PauseCircle,
   Search,
   SlidersHorizontal,
@@ -45,7 +47,16 @@ interface DiscoverMapProps {
   onRequireAuth?: () => void;
 }
 
-const DEFAULT_CENTER = { lat: 17.385, lng: 78.4867 };
+interface GeoCoords {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+}
+
+type LocationStatus = "locating" | "gps" | "denied" | "unsupported" | "error" | "demo";
+
+const DEFAULT_CENTER: GeoCoords = { lat: 17.385, lng: 78.4867 };
+const RADIUS_PRESETS = [2, 5, 15, 30, 50, 100];
 
 const PIN_COLOR: Record<CrowdPin, string> = {
   GREEN: "#16a34a",
@@ -62,6 +73,18 @@ const QUICK_CATEGORY_LABELS = [
   { key: "TECH", fallbackLabel: "Tech Repair" },
 ];
 
+function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const r = 6371000;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+  return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 function createCrowdIcon(pin: CrowdPin, waiting: number) {
   return L.divIcon({
     className: "crowd-pin-marker",
@@ -72,13 +95,44 @@ function createCrowdIcon(pin: CrowdPin, waiting: number) {
   });
 }
 
-function MapViewportSync({ focus }: { focus: { lat: number; lng: number } | null }) {
+function createUserLocationIcon() {
+  return L.divIcon({
+    className: "user-location-marker",
+    html: `<div class="user-location-dot"><div class="user-location-pulse"></div></div>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -12],
+  });
+}
+
+function MapViewportSync({
+  center,
+  radiusKm,
+  fitNonce,
+  focus,
+}: {
+  center: GeoCoords;
+  radiusKm: number;
+  fitNonce: number;
+  focus: { lat: number; lng: number } | null;
+}) {
   const map = useMap();
 
   useEffect(() => {
     const timer = window.setTimeout(() => map.invalidateSize(), 150);
     return () => window.clearTimeout(timer);
   }, [map]);
+
+  useEffect(() => {
+    const isDesktop = window.innerWidth >= 900;
+    const bounds = L.latLng(center.lat, center.lng).toBounds(radiusKm * 2000);
+    map.fitBounds(bounds, {
+      paddingTopLeft: isDesktop ? [412, 84] : [20, 84],
+      paddingBottomRight: [24, 32],
+      maxZoom: 15,
+      animate: true,
+    });
+  }, [map, center.lat, center.lng, radiusKm, fitNonce]);
 
   useEffect(() => {
     if (focus) {
@@ -96,8 +150,17 @@ export function DiscoverMap({
 }: DiscoverMapProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [center] = useState(DEFAULT_CENTER);
+
+  const [center, setCenter] = useState<GeoCoords>(DEFAULT_CENTER);
+  const [userLocation, setUserLocation] = useState<GeoCoords | null>(null);
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>(() =>
+    typeof navigator !== "undefined" && "geolocation" in navigator ? "locating" : "unsupported"
+  );
+  const [locationNote, setLocationNote] = useState<string | null>(null);
+  const [fitNonce, setFitNonce] = useState(0);
+
   const [radiusKm, setRadiusKm] = useState(15);
+  const [debouncedRadiusKm, setDebouncedRadiusKm] = useState(15);
   const [category, setCategory] = useState<BusinessCategory | "">("");
   const [searchQuery, setSearchQuery] = useState("");
   const [sectors, setSectors] = useState<SectorInfo[]>(() => {
@@ -113,7 +176,7 @@ export function DiscoverMap({
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [businesses, setBusinesses] = useState<BusinessSummary[]>(() => {
     try {
-      const cached = sessionStorage.getItem("nexq_cache_discover_15__0");
+      const cached = sessionStorage.getItem("nexq_cache_discover_17.385_78.487_15__0");
       return cached ? (JSON.parse(cached) as BusinessSummary[]) : [];
     } catch {
       return [];
@@ -121,28 +184,138 @@ export function DiscoverMap({
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapFocus, setMapFocus] = useState<{ lat: number; lng: number } | null>(null);
-  const [loading, setLoading] = useState<boolean>(() => {
-    try {
-      return !sessionStorage.getItem("nexq_cache_discover_15__0");
-    } catch {
-      return true;
-    }
-  });
+  const [loading, setLoading] = useState<boolean>(true);
   const [joiningQueueId, setJoiningQueueId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [alreadyInQueue, setAlreadyInQueue] = useState(false);
 
-  const loadDiscover = async () => {
-    const cacheKey = `nexq_cache_discover_${radiusKm}_${category}_${openOnly ? 1 : 0}`;
+  const locationModeRef = useRef<"gps" | "demo">("gps");
+  const lastCenterRef = useRef<GeoCoords>(DEFAULT_CENTER);
+  const lastAccuracyRef = useRef<number>(Infinity);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedRadiusKm(radiusKm), 180);
+    return () => window.clearTimeout(timer);
+  }, [radiusKm]);
+
+  const applyGpsPosition = useCallback((pos: GeolocationPosition, forceRecenter = false) => {
+    const next: GeoCoords = {
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+      accuracy: pos.coords.accuracy,
+    };
+    setUserLocation(next);
+    setLocationStatus("gps");
+    setLocationNote(null);
+
+    if (locationModeRef.current !== "gps" && !forceRecenter) {
+      return;
+    }
+
+    const movedMeters = haversineMeters(lastCenterRef.current, next);
+    const prevAccuracy = lastAccuracyRef.current;
+    const accuracyImprovedSignificantly =
+      prevAccuracy > 500 && next.accuracy !== undefined && next.accuracy < prevAccuracy * 0.5;
+
+    if (forceRecenter || movedMeters >= 100 || accuracyImprovedSignificantly || prevAccuracy === Infinity) {
+      lastCenterRef.current = next;
+      lastAccuracyRef.current = next.accuracy ?? 0;
+      setCenter(next);
+      setFitNonce((n) => n + 1);
+    }
+  }, []);
+
+  const handleGeolocationError = useCallback(
+    (err: GeolocationPositionError) => {
+      if (err.code === err.PERMISSION_DENIED) {
+        setLocationStatus("denied");
+        setLocationNote(t("discover.locationDenied"));
+      } else {
+        setLocationStatus("error");
+        setLocationNote(
+          err.code === err.TIMEOUT
+            ? "GPS request timed out — showing default Hyderabad area."
+            : "Location signal unavailable — showing default Hyderabad area."
+        );
+      }
+    },
+    [t]
+  );
+
+  const requestCurrentLocation = useCallback(
+    (forceFresh = false) => {
+      if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+        setLocationStatus("unsupported");
+        setLocationNote(t("discover.locationUnsupported"));
+        return;
+      }
+
+      locationModeRef.current = "gps";
+      setLocationStatus("locating");
+      setLocationNote(null);
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => applyGpsPosition(pos, true),
+        handleGeolocationError,
+        {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: forceFresh ? 0 : 15000,
+        }
+      );
+    },
+    [applyGpsPosition, handleGeolocationError, t]
+  );
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocationStatus("unsupported");
+      setLocationNote(t("discover.locationUnsupported"));
+      return;
+    }
+
+    requestCurrentLocation(false);
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => applyGpsPosition(pos, false),
+      () => {
+        // Keep initial error/fallback state without noisy repeated alerts
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 20000,
+        maximumAge: 10000,
+      }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleUseDemoCenter = () => {
+    locationModeRef.current = "demo";
+    lastCenterRef.current = DEFAULT_CENTER;
+    setCenter(DEFAULT_CENTER);
+    setLocationStatus("demo");
+    setLocationNote(null);
+    setFitNonce((n) => n + 1);
+  };
+
+  const loadDiscover = useCallback(async () => {
+    const latKey = center.lat.toFixed(3);
+    const lngKey = center.lng.toFixed(3);
+    const cacheKey = `nexq_cache_discover_${latKey}_${lngKey}_${debouncedRadiusKm}_${category}_${openOnly ? 1 : 0}`;
     let hasCached = false;
     try {
       const cached = sessionStorage.getItem(cacheKey);
       if (cached) {
         const parsed = JSON.parse(cached) as BusinessSummary[];
         setBusinesses(parsed);
-        if (parsed.length > 0 && !selectedId) {
-          setSelectedId(parsed[0].business_id);
+        if (parsed.length > 0) {
+          setSelectedId((prev) => prev ?? parsed[0].business_id);
         }
         hasCached = true;
       }
@@ -155,7 +328,7 @@ export function DiscoverMap({
       const data = await api.discover({
         lat: center.lat,
         lng: center.lng,
-        radius_km: radiusKm,
+        radius_km: debouncedRadiusKm,
         category,
         open_only: openOnly,
       });
@@ -165,8 +338,14 @@ export function DiscoverMap({
       } catch {
         // ignore quota errors
       }
-      if (data.businesses.length > 0 && !selectedId) {
-        setSelectedId(data.businesses[0].business_id);
+      if (data.businesses.length > 0) {
+        setSelectedId((prev) =>
+          prev && data.businesses.some((b) => b.business_id === prev)
+            ? prev
+            : data.businesses[0].business_id
+        );
+      } else {
+        setSelectedId(null);
       }
     } catch (err) {
       if (!hasCached) {
@@ -179,7 +358,7 @@ export function DiscoverMap({
     } finally {
       setLoading(false);
     }
-  };
+  }, [center.lat, center.lng, debouncedRadiusKm, category, openOnly]);
 
   useEffect(() => {
     void api
@@ -197,8 +376,7 @@ export function DiscoverMap({
 
   useEffect(() => {
     void loadDiscover();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [radiusKm, category, openOnly]);
+  }, [loadDiscover]);
 
   const orderedChips = useMemo(() => {
     const byCode = new Map(sectors.map((s) => [s.sector_code, s]));
@@ -256,6 +434,15 @@ export function DiscoverMap({
     }
   };
 
+  const locationSummaryLabel = useMemo(() => {
+    if (locationStatus === "locating") return t("discover.locating");
+    if (locationStatus === "gps" && userLocation) {
+      const acc = userLocation.accuracy ? ` (±${Math.round(userLocation.accuracy)}m)` : "";
+      return `${t("discover.liveGps")}${acc}`;
+    }
+    return t("discover.defaultCenter");
+  }, [locationStatus, userLocation, t]);
+
   const renderVenueList = () => {
     if (loading) {
       return (
@@ -284,22 +471,29 @@ export function DiscoverMap({
           title="No venues found nearby"
           description={
             searchQuery
-              ? `No stores match "${searchQuery}" within ${radiusKm} km.`
-              : `No stores are available within ${radiusKm} km for this filter.`
+              ? `No stores match "${searchQuery}" within ${radiusKm} km of your selected location.`
+              : `No stores are available within ${radiusKm} km of (${center.lat.toFixed(3)}, ${center.lng.toFixed(3)}).`
           }
           action={
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setSearchQuery("");
-                setCategory("");
-                setOpenOnly(false);
-                setRadiusKm(30);
-              }}
-            >
-              Reset Filters &amp; Expand to 30 km
-            </Button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setCategory("");
+                  setOpenOnly(false);
+                  setRadiusKm((r) => Math.max(r, 50));
+                }}
+              >
+                Reset Filters &amp; Expand to 50 km
+              </Button>
+              {locationStatus === "gps" && (
+                <Button variant="primary" size="sm" onClick={handleUseDemoCenter}>
+                  <Navigation size={14} /> {t("discover.resetToDemoCity")}
+                </Button>
+              )}
+            </div>
           }
         />
       );
@@ -392,12 +586,57 @@ export function DiscoverMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <MapViewportSync focus={mapFocus} />
+          <MapViewportSync
+            center={center}
+            radiusKm={radiusKm}
+            fitNonce={fitNonce}
+            focus={mapFocus}
+          />
+
+          {/* Search radius circle dynamically centered on current active location */}
           <Circle
             center={[center.lat, center.lng]}
             radius={radiusKm * 1000}
-            pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.06, weight: 1.5 }}
+            pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.07, weight: 2 }}
           />
+
+          {/* GPS accuracy ring + live pulsing blue user location marker */}
+          {userLocation && (
+            <>
+              {userLocation.accuracy && userLocation.accuracy <= 2500 && (
+                <Circle
+                  center={[userLocation.lat, userLocation.lng]}
+                  radius={userLocation.accuracy}
+                  pathOptions={{
+                    color: "#0ea5e9",
+                    fillColor: "#38bdf8",
+                    fillOpacity: 0.14,
+                    weight: 1,
+                    dashArray: "4 4",
+                  }}
+                />
+              )}
+              <Marker
+                position={[userLocation.lat, userLocation.lng]}
+                icon={createUserLocationIcon()}
+              >
+                <Popup>
+                  <div style={{ minWidth: 165, color: "#0f172a" }}>
+                    <strong>Your Current Location</strong>
+                    <div className="mono" style={{ fontSize: 11, color: "#475569", marginTop: 3 }}>
+                      {userLocation.lat.toFixed(5)}, {userLocation.lng.toFixed(5)}
+                    </div>
+                    {userLocation.accuracy && (
+                      <div style={{ fontSize: 11, color: "#2563eb", fontWeight: 600, marginTop: 2 }}>
+                        Accuracy: ±{Math.round(userLocation.accuracy)} m
+                      </div>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            </>
+          )}
+
           {filteredBusinesses.map((b) => (
             <Marker
               key={b.business_id}
@@ -443,7 +682,7 @@ export function DiscoverMap({
         </MapContainer>
       </div>
 
-      {/* Floating Search Bar + Category Filter Chips */}
+      {/* Floating Search Bar + Locate Me + Category Filter Chips */}
       <div className="discover-floating-top">
         <div className="discover-search-row">
           <div className="discover-search-box">
@@ -468,6 +707,19 @@ export function DiscoverMap({
             )}
           </div>
           <Button
+            variant={locationStatus === "gps" ? "primary" : "secondary"}
+            style={{
+              minHeight: 48,
+              boxShadow: "var(--shadow-md)",
+              background: locationStatus === "gps" ? undefined : "var(--surface-glass)",
+            }}
+            title={t("discover.useMyLocation")}
+            aria-label={t("discover.useMyLocation")}
+            onClick={() => requestCurrentLocation(true)}
+          >
+            <LocateFixed size={18} />
+          </Button>
+          <Button
             variant={showFilters ? "primary" : "secondary"}
             style={{
               minHeight: 48,
@@ -483,28 +735,64 @@ export function DiscoverMap({
 
         {showFilters && (
           <div className="discover-filter-popover">
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
-              {t("discover.radius")}:
-              <select
-                className="select"
-                style={{ width: 98, minHeight: 40, padding: "6px 10px" }}
-                value={radiusKm}
-                onChange={(e) => setRadiusKm(Number(e.target.value))}
-              >
-                <option value={5}>5 km</option>
-                <option value={15}>15 km</option>
-                <option value={30}>30 km</option>
-              </select>
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", minHeight: 40 }}>
-              <input
-                type="checkbox"
-                checked={openOnly}
-                onChange={(e) => setOpenOnly(e.target.checked)}
-                style={{ width: 18, height: 18 }}
-              />
-              {t("discover.openOnly")}
-            </label>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 13, fontWeight: 700 }}>
+                {t("discover.radius")}: <span className="mono">{radiusKm} km</span>
+              </span>
+              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{locationSummaryLabel}</span>
+            </div>
+
+            <input
+              type="range"
+              className="radius-slider"
+              aria-label="Search radius in kilometers"
+              min={1}
+              max={100}
+              step={1}
+              value={radiusKm}
+              onChange={(e) => setRadiusKm(Number(e.target.value))}
+            />
+
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {RADIUS_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`filter-chip ${radiusKm === preset ? "active" : ""}`}
+                  style={{ minHeight: 32, padding: "0 10px", fontSize: 12 }}
+                  onClick={() => setRadiusKm(preset)}
+                >
+                  {preset} km
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={openOnly}
+                  onChange={(e) => setOpenOnly(e.target.checked)}
+                  style={{ width: 18, height: 18 }}
+                />
+                {t("discover.openOnly")}
+              </label>
+
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <Button variant="secondary" size="sm" onClick={() => requestCurrentLocation(true)}>
+                  <LocateFixed size={13} /> {t("discover.useMyLocation")}
+                </Button>
+                <Button variant="secondary" size="sm" onClick={handleUseDemoCenter}>
+                  <Navigation size={13} /> {t("discover.resetToDemoCity")}
+                </Button>
+              </div>
+            </div>
+
+            {locationNote && (
+              <div style={{ fontSize: 12, color: "var(--amber)", fontWeight: 600 }}>
+                {locationNote}
+              </div>
+            )}
           </div>
         )}
 
@@ -557,11 +845,20 @@ export function DiscoverMap({
               {loading ? "Finding venues…" : `${filteredBusinesses.length} Nearby Venues`}
             </div>
             <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              Within {radiusKm} km {openOnly ? "· Open now" : ""}
+              Within {radiusKm} km · {locationSummaryLabel}
+              {openOnly ? " · Open now" : ""}
             </div>
           </div>
-          <Badge variant="neutral">
-            <Star size={12} fill="#f59e0b" color="#f59e0b" /> Live
+          <Badge variant={locationStatus === "gps" ? "green" : "neutral"}>
+            {locationStatus === "gps" ? (
+              <>
+                <LocateFixed size={12} /> GPS
+              </>
+            ) : (
+              <>
+                <Star size={12} fill="#f59e0b" color="#f59e0b" /> Live
+              </>
+            )}
           </Badge>
         </div>
         <div className="discover-panel-list">{renderVenueList()}</div>
@@ -587,7 +884,7 @@ export function DiscoverMap({
         summary={
           loading
             ? "Finding nearby venues…"
-            : `${filteredBusinesses.length} nearby venues · ${radiusKm} km`
+            : `${filteredBusinesses.length} nearby · ${radiusKm} km · ${locationSummaryLabel}`
         }
       >
         {renderVenueList()}
