@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { Circle, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from "react-leaflet";
 import {
   Clock,
   LocateFixed,
@@ -637,48 +637,94 @@ export function DiscoverMap({
             </>
           )}
 
-          {filteredBusinesses.map((b) => (
-            <Marker
-              key={b.business_id}
-              position={[b.lat, b.lng]}
-              icon={createCrowdIcon(b.crowd_pin, b.waiting_count)}
-              eventHandlers={{
-                click: () => {
-                  setSelectedId(b.business_id);
-                  setSheetExpanded(true);
-                },
-              }}
-            >
-              <Popup>
-                <div style={{ minWidth: 190, color: "#0f172a" }}>
-                  <div style={{ fontWeight: 800, fontSize: 14 }}>{b.name}</div>
-                  <div style={{ fontSize: 12, color: "#475569", margin: "4px 0" }}>
-                    {b.category} · {b.distance_km} km · ★ {b.reputation_score.toFixed(1)}
+          {filteredBusinesses.map((b) => {
+            const primaryQueue = b.queues[0];
+            const totalActiveCounters = b.queues.reduce((sum, q) => sum + q.active_counters, 0);
+            const allPaused = b.queues.length > 0 && b.queues.every((q) => q.is_gatekeeper_paused);
+
+            return (
+              <Marker
+                key={b.business_id}
+                position={[b.lat, b.lng]}
+                icon={createCrowdIcon(b.crowd_pin, b.waiting_count)}
+                eventHandlers={{
+                  click: () => {
+                    setSelectedId(b.business_id);
+                    setSheetExpanded(true);
+                  },
+                }}
+              >
+                <Tooltip
+                  direction="top"
+                  offset={[0, -34]}
+                  opacity={1}
+                  className="venue-hover-tooltip"
+                >
+                  <div className="venue-hover-card">
+                    <div className="venue-hover-head">
+                      <span className="venue-hover-title">{b.name}</span>
+                      <span
+                        className="venue-hover-pin-tag"
+                        style={{ background: PIN_COLOR[b.crowd_pin] }}
+                      >
+                        {b.crowd_pin}
+                      </span>
+                    </div>
+                    <div className="venue-hover-meta">
+                      <span>{b.category}</span>
+                      <span>· {b.distance_km} km</span>
+                      <span>· ★ {b.reputation_score.toFixed(1)} ({b.total_ratings})</span>
+                      <span>· {b.is_open ? "Open" : "Closed"}</span>
+                    </div>
+                    {primaryQueue && (
+                      <div className="venue-hover-service">
+                        {primaryQueue.service_type}
+                        {b.queues.length > 1 ? ` (+${b.queues.length - 1} more)` : ""}
+                      </div>
+                    )}
+                    <div className="venue-hover-stats">
+                      <span><strong>{b.waiting_count}</strong> waiting</span>
+                      <span>· <strong>~{b.est_wait_mins} min</strong></span>
+                      <span>· {totalActiveCounters} counters</span>
+                      {allPaused && <span className="venue-hover-paused">Paused</span>}
+                    </div>
+                    <div className="venue-hover-address">
+                      {b.address} · {b.operating_hours}
+                    </div>
+                    <div className="venue-hover-hint">Click pin for quick join &amp; details</div>
                   </div>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-                    {b.waiting_count} waiting · ~{b.est_wait_mins} min
+                </Tooltip>
+                <Popup>
+                  <div style={{ minWidth: 190, color: "#0f172a" }}>
+                    <div style={{ fontWeight: 800, fontSize: 14 }}>{b.name}</div>
+                    <div style={{ fontSize: 12, color: "#475569", margin: "4px 0" }}>
+                      {b.category} · {b.distance_km} km · ★ {b.reputation_score.toFixed(1)}
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
+                      {b.waiting_count} waiting · ~{b.est_wait_mins} min
+                    </div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        type="button"
+                        className="ui-btn ui-btn-primary ui-btn-sm"
+                        style={{ flex: 1, minHeight: 34, fontSize: 12 }}
+                        onClick={() => void handleQuickJoin(b)}
+                      >
+                        Join
+                      </button>
+                      <Link
+                        to={`/store/${b.business_id}`}
+                        className="ui-btn ui-btn-secondary ui-btn-sm"
+                        style={{ flex: 1, minHeight: 34, fontSize: 12, color: "#0f172a", background: "#f1f5f9" }}
+                      >
+                        Details
+                      </Link>
+                    </div>
                   </div>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn-primary ui-btn-sm"
-                      style={{ flex: 1, minHeight: 34, fontSize: 12 }}
-                      onClick={() => void handleQuickJoin(b)}
-                    >
-                      Join
-                    </button>
-                    <Link
-                      to={`/store/${b.business_id}`}
-                      className="ui-btn ui-btn-secondary ui-btn-sm"
-                      style={{ flex: 1, minHeight: 34, fontSize: 12, color: "#0f172a", background: "#f1f5f9" }}
-                    >
-                      Details
-                    </Link>
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
+                </Popup>
+              </Marker>
+            );
+          })}
         </MapContainer>
       </div>
 
