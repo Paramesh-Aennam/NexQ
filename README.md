@@ -2,13 +2,13 @@
 
 > **Discover · Navigate · Queue · Experience**
 
-NexQ is an evolution of **DigitalQ** into a full-stack, zero-hardware smart queueing and business experience platform. It combines **PostgreSQL + PostGIS** geospatial crowd discovery, **1-click remote & walk-in QR queueing** (`/join/:storeId`), **cryptographically signed single-use QR check-ins** (`HMAC-SHA256`), **multi-counter staff operations** (`FOR UPDATE SKIP LOCKED`), a **full-screen Lobby TV board** (`/tv/:storeId`), **WebSocket real-time streaming with exponential backoff & polling fallback**, **PWA installability**, **gamified rewards & 5-star reviews**, **EN / HI / TE trilingual localization**, and **100% local Scikit-Learn wait-time regression** with monthly owner retraining.
+NexQ is an evolution of **DigitalQ** into a full-stack, zero-hardware smart queueing and business experience platform. It combines **PostgreSQL + PostGIS** geospatial crowd discovery with **live browser GPS tracking & dynamic radius search**, **category-symbol crowd pins with hover previews & themed join popups**, **1-click remote & walk-in QR queueing** (`/join/:storeId`), **cryptographically signed single-use QR check-ins** (`HMAC-SHA256`), **multi-counter staff operations** (`FOR UPDATE SKIP LOCKED`), a **full-screen Lobby TV board** (`/tv/:storeId`), **WebSocket real-time streaming with exponential backoff & polling fallback**, **PWA installability**, **gamified rewards & 5-star reviews**, **EN / HI / TE trilingual localization**, and **100% local Scikit-Learn wait-time regression** with monthly owner retraining.
 
 ---
 
 ## Architecture Summary
 
-- **Client / Frontend (`frontend/`):** React 19 + TypeScript + Vite 6, `react-router-dom` SPA routing, `vite-plugin-pwa`, Light/Dark semantic design system, `react-leaflet` + OpenStreetMap, `qrcode.react`, `html5-qrcode`, Web Audio API chimes, `react-i18next` (`EN`, `HI`, `TE`).
+- **Client / Frontend (`frontend/`):** React 19 + TypeScript + Vite 6, `react-router-dom` SPA routing, `vite-plugin-pwa`, full Light/Dark semantic design system (including Leaflet popups, tooltips & controls), `react-leaflet` + OpenStreetMap with live geolocation/accuracy radius, sector-symbol crowd pins with non-colliding hover previews, `qrcode.react`, `html5-qrcode`, Web Audio API chimes, `react-i18next` (`EN`, `HI`, `TE`).
 - **API & Real-Time Layer (`backend/`):** Python FastAPI + Uvicorn, async `psycopg` v3 + `psycopg_pool` (with Supabase IPv4 pooler compatibility), Argon2id password hashing (`pwdlib`), PyJWT RBAC (`CUSTOMER`, `STAFF`, `OWNER`, `ADMIN`, plus scoped single-ticket `GUEST_TICKET` tokens), WebSockets & SSE.
 - **Modular Backend Domains:** `auth`, `discovery`, `businesses` (onboarding, settings, thresholds, admin moderation), `queue`, `appointments` (atomic slot locking), `qr_checkin`, `counter_staff`, `rewards_feedback`, `ml_engine`, `notifications` (WS/SSE + Web Push subscription store).
 - **Local ML Tier (`models/`, `scripts/train_baseline_models.py`):** Per-queue `Ridge`, `RandomForestRegressor`, and `GradientBoostingRegressor` artifacts (`.joblib`), explicit `prediction_source` flag (`"ml"` vs. `"cold_start_heuristic"`), `< 5 ms` cached CPU inference, and strict MAE no-regression retraining guard.
@@ -96,7 +96,7 @@ All demo accounts share password: **`Password123!`**
 
 ## Key Routes
 
-- **`/`** — Discovery Map (full-viewport PostGIS + Leaflet, crowd pills, search & category chips)
+- **`/`** — Discovery Map (full-viewport PostGIS + Leaflet with live GPS & `1–100 km` radius ring, sector-symbol crowd pins, hover details cards when no pin popup is open, Light/Dark themed join popups, search & category chips)
 - **`/store/:id`** — Store details, services, appointments & Priority Pass sandbox checkout
 - **`/join/:storeId`** — Frictionless walk-in QR onboarding (no login required, scoped single-ticket token)
 - **`/ticket/:id`** — Live digital boarding pass, HMAC-SHA256 QR, chimes & background alert banner
