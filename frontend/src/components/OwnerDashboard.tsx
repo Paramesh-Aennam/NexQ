@@ -446,6 +446,16 @@ export function OwnerDashboard({ token, businessId, onSelectBusiness }: OwnerDas
                 ))}
               </select>
             )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setActiveTab("services");
+                setShowAddVenue(true);
+              }}
+            >
+              <PlusCircle size={14} /> Add Business
+            </Button>
             <Link to={effectiveBizId ? `/staff?business_id=${effectiveBizId}` : "/staff"}>
               <Button variant="secondary" size="sm">
                 <Building2 size={14} /> Counter Portal
@@ -458,7 +468,7 @@ export function OwnerDashboard({ token, businessId, onSelectBusiness }: OwnerDas
             </Link>
             {isAdmin && (
               <Link to="/admin">
-                <Button variant="primary" size="sm">
+                <Button variant="secondary" size="sm">
                   <ShieldCheck size={14} /> Admin Console
                 </Button>
               </Link>
@@ -696,7 +706,7 @@ export function OwnerDashboard({ token, businessId, onSelectBusiness }: OwnerDas
                 </div>
               </div>
               <Button variant="primary" onClick={() => setShowAddVenue((prev) => !prev)}>
-                <PlusCircle size={16} /> {showAddVenue ? "Close Form" : "Add Venue & Queue"}
+                <PlusCircle size={16} /> {showAddVenue ? "Close Form" : "Add Business & Queue"}
               </Button>
             </div>
           </Card>

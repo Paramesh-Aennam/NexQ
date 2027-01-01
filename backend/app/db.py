@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import socket
+import uuid
 from collections.abc import AsyncIterator
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -120,6 +121,46 @@ async def ensure_schema_updates(pool: AsyncConnectionPool) -> None:
                 );
                 """
             )
+        await conn.commit()
+
+        # Bootstrap default platform ADMIN user cleanly if missing (e.g. pre-existing cloud DBs)
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "SELECT user_id FROM users WHERE LOWER(email) = 'admin@nexq.app';"
+            )
+            admin_row = await cur.fetchone()
+            if admin_row is None:
+                from pwdlib import PasswordHash
+
+                ns = uuid.UUID("7a4c9f82-1e34-4b90-9f12-000000000001")
+                admin_uid = uuid.uuid5(ns, "user:admin@nexq.app")
+                admin_cid = uuid.uuid5(ns, "cust:admin@nexq.app")
+                pw_hash = PasswordHash.recommended().hash("Password123!")
+                await cur.execute(
+                    """
+                    INSERT INTO users (
+                        user_id, name, phone, email, password_hash, role, is_active, language
+                    )
+                    VALUES (%s, 'Platform Admin', '+919800000999', 'admin@nexq.app', %s, 'ADMIN'::user_role, TRUE, 'EN'::ui_language)
+                    ON CONFLICT (email) DO UPDATE SET
+                        role = 'ADMIN'::user_role,
+                        is_active = TRUE
+                    RETURNING user_id;
+                    """,
+                    (admin_uid, pw_hash),
+                )
+                inserted = await cur.fetchone()
+                uid_for_cp = inserted["user_id"] if inserted else admin_uid
+                await cur.execute(
+                    """
+                    INSERT INTO customer_profiles (
+                        customer_id, user_id, on_time_streak, loyalty_points, badges, preferences
+                    )
+                    VALUES (%s, %s, 0, 100, '[]'::jsonb, '{"audio_chime": true}'::jsonb)
+                    ON CONFLICT (user_id) DO NOTHING;
+                    """,
+                    (admin_cid, uid_for_cp),
+                )
         await conn.commit()
 
 
