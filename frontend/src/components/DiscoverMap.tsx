@@ -60,16 +60,19 @@ const DEFAULT_CENTER: GeoCoords = { lat: 17.385, lng: 78.4867 };
 const RADIUS_PRESETS = [2, 5, 15, 30, 50, 100];
 
 const DEFAULT_TILE_LIGHT =
-  "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+  "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const DEFAULT_TILE_DARK =
-  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+  "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>';
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
 
 const TILE_URL_LIGHT =
   (import.meta.env.VITE_MAP_TILE_URL_LIGHT as string | undefined)?.trim() || DEFAULT_TILE_LIGHT;
 const TILE_URL_DARK =
   (import.meta.env.VITE_MAP_TILE_URL_DARK as string | undefined)?.trim() || DEFAULT_TILE_DARK;
+const HAS_CUSTOM_DARK_TILE = Boolean(
+  (import.meta.env.VITE_MAP_TILE_URL_DARK as string | undefined)?.trim()
+);
 
 const PIN_COLOR: Record<CrowdPin, string> = {
   GREEN: "#16a34a",
@@ -697,7 +700,9 @@ export function DiscoverMap({
   return (
     <div className="discover-viewport">
       {/* Full-viewport Leaflet Map */}
-      <div className="discover-map-canvas">
+      <div
+        className={`discover-map-canvas ${theme === "dark" && !HAS_CUSTOM_DARK_TILE ? "map-dark-filter" : ""}`}
+      >
         <MapContainer
           center={[center.lat, center.lng]}
           zoom={12}
@@ -710,8 +715,8 @@ export function DiscoverMap({
             key={theme}
             attribution={TILE_ATTRIBUTION}
             url={theme === "dark" ? TILE_URL_DARK : TILE_URL_LIGHT}
-            subdomains="abcd"
-            maxZoom={20}
+            maxNativeZoom={19}
+            maxZoom={19}
             detectRetina
           />
           <MapViewportSync
