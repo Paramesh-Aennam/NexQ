@@ -1255,7 +1255,26 @@ textarea {
   box-shadow: 0 0 0 2px var(--primary-soft);
 }
 
-/* Crowd Map Pin Markers (Category Symbol + Live Count Pill) */
+/* Crowd Map Pin Markers (Category Symbol + Live Count Pill, zoom-balanced) */
+.discover-map-canvas .leaflet-container {
+  background: #eef2f6;
+  font-family: inherit;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-theme="dark"] .discover-map-canvas .leaflet-container {
+  background: #0d1422;
+}
+
+.discover-map-canvas .leaflet-tile-pane {
+  filter: contrast(1.03) saturate(1.04);
+}
+
+[data-theme="dark"] .discover-map-canvas .leaflet-tile-pane {
+  filter: contrast(1.06) brightness(1.05);
+}
+
 .crowd-pin-marker {
   background: transparent;
   border: none;
@@ -1280,39 +1299,86 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px 3px 3px;
-  min-height: 30px;
+  padding: 2px 7px 2px 2px;
+  min-height: 28px;
   border-radius: var(--radius-pill);
-  background: var(--surface-elevated);
-  color: var(--text);
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
   border: 1.5px solid var(--pin-ring, var(--border-strong));
-  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.15);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.9);
   white-space: nowrap;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, padding 0.16s ease;
 }
 
 [data-theme="dark"] .venue-pin-pill {
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: rgba(17, 25, 44, 0.96);
+  color: #f8fafc;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
 .venue-pin-emblem {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   color: #ffffff;
   flex-shrink: 0;
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
 .venue-pin-count {
   font-weight: 800;
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   padding-right: 1px;
+}
+
+/* Zoom <= 12 compact pins keep major roads & neighborhood labels legible */
+.venue-pin-compact .venue-pin-pill {
+  gap: 3px;
+  padding: 2px 5px 2px 2px;
+  min-height: 23px;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+.venue-pin-compact .venue-pin-emblem {
+  width: 17px;
+  height: 17px;
+}
+
+.venue-pin-compact .venue-pin-emblem svg {
+  width: 10px;
+  height: 10px;
+}
+
+.venue-pin-compact .venue-pin-count {
+  font-size: 10.5px;
+}
+
+.venue-pin-compact .venue-pin-pointer {
+  border-left-width: 4px;
+  border-right-width: 4px;
+  border-top-width: 5px;
+}
+
+/* Zoom >= 16 street-level crisp expanded pins */
+.venue-pin-detail .venue-pin-pill {
+  gap: 6px;
+  padding: 3px 9px 3px 3px;
+  min-height: 32px;
+}
+
+.venue-pin-detail .venue-pin-emblem {
+  width: 24px;
+  height: 24px;
+}
+
+.venue-pin-detail .venue-pin-count {
+  font-size: 12.5px;
 }
 
 .venue-pin-pointer {
@@ -1322,9 +1388,17 @@ textarea {
   height: 0;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
-  border-top: 6px solid var(--surface-elevated);
-  filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.26));
+  border-top: 6px solid rgba(255, 255, 255, 0.96);
+  filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.22));
   margin-top: -1px;
+}
+
+[data-theme="dark"] .venue-pin-pointer {
+  border-top-color: rgba(17, 25, 44, 0.96);
+}
+
+.crowd-pin-marker:hover {
+  z-index: 1200 !important;
 }
 
 .crowd-pin-marker:hover .venue-pin-shell {
@@ -1333,7 +1407,7 @@ textarea {
 
 .venue-pin-selected .venue-pin-pill {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft), 0 8px 20px rgba(37, 99, 235, 0.34);
+  box-shadow: 0 0 0 3px var(--primary-soft), 0 8px 20px rgba(37, 99, 235, 0.36);
 }
 
 .venue-pin-selected .venue-pin-pointer {
@@ -1341,17 +1415,26 @@ textarea {
 }
 
 .venue-pin-muted {
-  opacity: 0.78;
+  opacity: 0.72;
 }
 
 /* Leaflet Popups & Attribution — Light + Dark Mode Integration */
+.discover-map-canvas .leaflet-popup-pane {
+  z-index: 820;
+}
+
+.discover-map-canvas .leaflet-tooltip-pane {
+  z-index: 810;
+}
+
 .discover-map-canvas .leaflet-popup-content-wrapper {
   background: var(--surface-elevated);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   padding: 0;
+  backdrop-filter: blur(12px) saturate(140%);
 }
 
 .discover-map-canvas .leaflet-popup-content {
@@ -1392,11 +1475,14 @@ textarea {
 
 .discover-map-canvas .leaflet-control-attribution {
   background: var(--surface-glass);
-  color: var(--text-muted);
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  line-height: 1.4;
+  padding: 2px 8px;
+  border-top: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
   border-top-left-radius: 8px;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px) saturate(140%);
 }
 
 .discover-map-canvas .leaflet-control-attribution a {
@@ -1455,19 +1541,22 @@ textarea {
 }
 
 .leaflet-tooltip.venue-hover-tooltip {
-  background: var(--surface-elevated);
+  background: var(--surface-glass);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
   padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  backdrop-filter: blur(12px) saturate(145%);
   white-space: normal;
   min-width: 225px;
   max-width: 280px;
 }
 
 .leaflet-tooltip-top.venue-hover-tooltip::before {
-  border-top-color: var(--surface-elevated);
+  border-top-color: var(--border-strong);
 }
 
 .venue-hover-card {

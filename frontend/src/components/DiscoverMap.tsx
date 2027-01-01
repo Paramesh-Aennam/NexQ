@@ -20,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api, ApiError } from "../api/client";
+import { useTheme } from "../context/ThemeContext";
 import { translateApiError } from "../i18n/errorCodes";
 import type {
   BusinessCategory,
@@ -57,6 +58,18 @@ type LocationStatus = "locating" | "gps" | "denied" | "unsupported" | "error" | 
 
 const DEFAULT_CENTER: GeoCoords = { lat: 17.385, lng: 78.4867 };
 const RADIUS_PRESETS = [2, 5, 15, 30, 50, 100];
+
+const DEFAULT_TILE_LIGHT =
+  "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+const DEFAULT_TILE_DARK =
+  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+const TILE_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>';
+
+const TILE_URL_LIGHT =
+  (import.meta.env.VITE_MAP_TILE_URL_LIGHT as string | undefined)?.trim() || DEFAULT_TILE_LIGHT;
+const TILE_URL_DARK =
+  (import.meta.env.VITE_MAP_TILE_URL_DARK as string | undefined)?.trim() || DEFAULT_TILE_DARK;
 
 const PIN_COLOR: Record<CrowdPin, string> = {
   GREEN: "#16a34a",
@@ -120,25 +133,33 @@ function createCrowdIcon(
   pin: CrowdPin,
   category: string,
   waiting: number,
-  options?: { selected?: boolean; paused?: boolean; open?: boolean }
+  options?: { selected?: boolean; paused?: boolean; open?: boolean; zoom?: number }
 ) {
   const safeWaiting = Number.isFinite(waiting) ? Math.max(0, Math.round(waiting)) : 0;
   const color = PIN_COLOR[pin] ?? PIN_COLOR.AMBER;
   const ring = PIN_RING_COLOR[pin] ?? PIN_RING_COLOR.AMBER;
+  const zoom = options?.zoom ?? 13;
+  const sizeClass =
+    zoom <= 12 ? "venue-pin-compact" : zoom >= 16 ? "venue-pin-detail" : "";
   const classes = [
     "venue-pin-shell",
+    sizeClass,
     options?.selected ? "venue-pin-selected" : "",
     options?.paused || options?.open === false ? "venue-pin-muted" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
+  const iconW = zoom <= 12 ? 56 : zoom >= 16 ? 76 : 64;
+  const iconH = zoom <= 12 ? 32 : zoom >= 16 ? 44 : 38;
+  const anchorX = Math.round(iconW / 2);
+
   return L.divIcon({
     className: "crowd-pin-marker",
     html: `<div class="${classes}"><div class="venue-pin-pill" style="--pin-accent:${color};--pin-ring:${ring}"><span class="venue-pin-emblem" style="background:${color}">${getCategoryPinSvg(category)}</span><span class="venue-pin-count">${safeWaiting}</span></div><span class="venue-pin-pointer" style="--pin-accent:${color}"></span></div>`,
-    iconSize: [68, 40],
-    iconAnchor: [34, 40],
-    popupAnchor: [0, -40],
+    iconSize: [iconW, iconH],
+    iconAnchor: [anchorX, iconH],
+    popupAnchor: [0, -iconH],
   });
 }
 
@@ -157,13 +178,24 @@ function MapViewportSync({
   radiusKm,
   fitNonce,
   focus,
+  onZoomChange,
 }: {
   center: GeoCoords;
   radiusKm: number;
   fitNonce: number;
   focus: { lat: number; lng: number } | null;
+  onZoomChange: (zoom: number) => void;
 }) {
   const map = useMap();
+
+  useEffect(() => {
+    const syncZoom = () => onZoomChange(map.getZoom());
+    syncZoom();
+    map.on("zoomend", syncZoom);
+    return () => {
+      map.off("zoomend", syncZoom);
+    };
+  }, [map, onZoomChange]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => map.invalidateSize(), 150);
@@ -196,8 +228,10 @@ export function DiscoverMap({
   onJoinedQueue,
 }: DiscoverMapProps) {
   const { t } = useTranslation();
+  const { theme } = useTheme();
   const navigate = useNavigate();
 
+  const [mapZoom, setMapZoom] = useState(12);
   const [center, setCenter] = useState<GeoCoords>(DEFAULT_CENTER);
   const [userLocation, setUserLocation] = useState<GeoCoords | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>(() =>
@@ -476,11 +510,12 @@ export function DiscoverMap({
           selected: selectedId === b.business_id,
           paused: allPaused,
           open: b.is_open,
+          zoom: mapZoom,
         })
       );
     }
     return map;
-  }, [filteredBusinesses, selectedId]);
+  }, [filteredBusinesses, selectedId, mapZoom]);
 
   const handleQuickJoin = async (biz: BusinessSummary) => {
     const primaryQueue =
@@ -663,16 +698,28 @@ export function DiscoverMap({
     <div className="discover-viewport">
       {/* Full-viewport Leaflet Map */}
       <div className="discover-map-canvas">
-        <MapContainer center={[center.lat, center.lng]} zoom={12} scrollWheelZoom zoomControl={false}>
+        <MapContainer
+          center={[center.lat, center.lng]}
+          zoom={12}
+          minZoom={3}
+          maxZoom={19}
+          scrollWheelZoom
+          zoomControl={false}
+        >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            key={theme}
+            attribution={TILE_ATTRIBUTION}
+            url={theme === "dark" ? TILE_URL_DARK : TILE_URL_LIGHT}
+            subdomains="abcd"
+            maxZoom={20}
+            detectRetina
           />
           <MapViewportSync
             center={center}
             radiusKm={radiusKm}
             fitNonce={fitNonce}
             focus={mapFocus}
+            onZoomChange={setMapZoom}
           />
 
           {/* Search radius circle dynamically centered on current active location */}
@@ -701,6 +748,7 @@ export function DiscoverMap({
               <Marker
                 position={[userLocation.lat, userLocation.lng]}
                 icon={userLocationIcon}
+                zIndexOffset={900}
                 eventHandlers={{
                   popupopen: () => {
                     activePopupIdRef.current = "__user__";
@@ -743,7 +791,9 @@ export function DiscoverMap({
               <Marker
                 key={b.business_id}
                 position={[b.lat, b.lng]}
-                zIndexOffset={isSelected ? 500 : 0}
+                zIndexOffset={isSelected ? 700 : 0}
+                riseOnHover
+                riseOffset={600}
                 icon={pinIcon}
                 eventHandlers={{
                   mouseover: (e) => {
@@ -780,7 +830,7 @@ export function DiscoverMap({
                 {activePopupId === null && (
                   <Tooltip
                     direction="top"
-                    offset={[0, -40]}
+                    offset={[0, mapZoom <= 12 ? -32 : mapZoom >= 16 ? -44 : -38]}
                     opacity={1}
                     className="venue-hover-tooltip"
                   >
