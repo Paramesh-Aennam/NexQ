@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Html5Qrcode } from "html5-qrcode";
 import { QRCodeSVG } from "qrcode.react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   BellRing,
+  Building2,
   Camera,
   CheckCircle2,
   Copy,
@@ -26,6 +28,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from "./ui";
 interface StaffPortalProps {
   token: string;
   businessId?: string;
+  onSelectBusiness?: (businessId: string) => void;
 }
 
 type QrOutcomeKind = "valid" | "replay" | "expired" | "wrong_store" | "invalid";
@@ -36,11 +39,12 @@ interface QrFeedback {
   detail: string;
 }
 
-export function StaffPortal({ token, businessId }: StaffPortalProps) {
+export function StaffPortal({ token, businessId, onSelectBusiness }: StaffPortalProps) {
   const { t } = useTranslation();
   const [workspace, setWorkspace] = useState<StaffWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [recallNotice, setRecallNotice] = useState<string | null>(null);
   const [manualToken, setManualToken] = useState("");
   const [qrResult, setQrResult] = useState<QrFeedback | null>(null);
@@ -54,12 +58,15 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
       const ws = await api.staffWorkspace(token, businessId);
       setWorkspace(ws);
       setError(null);
+      setErrorStatus(null);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to load counter workspace. Check your connection and retry."
-      );
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setErrorStatus(err.status);
+      } else {
+        setError("Unable to load counter workspace. Check your connection and retry.");
+        setErrorStatus(null);
+      }
     }
   };
 
@@ -249,6 +256,22 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
   }
 
   if (!workspace && error) {
+    if (errorStatus === 404) {
+      return (
+        <Card elevated padding="lg" style={{ maxWidth: 540, margin: "18px auto" }}>
+          <EmptyState
+            icon={<Building2 size={28} />}
+            title="No business assigned yet"
+            description="Your owner profile doesn't have an active store yet. Add a business in the Owner Dashboard first to open its counter workspace."
+            action={
+              <Link to="/owner">
+                <Button variant="primary">Go to Owner Dashboard</Button>
+              </Link>
+            }
+          />
+        </Card>
+      );
+    }
     return (
       <ErrorState
         title="Counter portal unavailable"
@@ -260,13 +283,32 @@ export function StaffPortal({ token, businessId }: StaffPortalProps) {
 
   if (!workspace) return null;
 
+  const accessibleList = workspace.accessible_businesses ?? [];
+
   return (
     <div style={{ display: "grid", gap: 18 }}>
-      {/* Focused Queue Header + Pause / Resume Queue */}
+      {/* Focused Queue Header + Store Switcher + Pause / Resume Queue */}
       <Card elevated>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
           <div>
-            <Badge variant="blue">{workspace.business.category}</Badge>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <Badge variant="blue">{workspace.business.category}</Badge>
+              {accessibleList.length > 1 && onSelectBusiness && (
+                <select
+                  className="select"
+                  style={{ minHeight: 34, padding: "4px 10px", width: "auto", fontSize: 13 }}
+                  aria-label="Switch active store"
+                  value={workspace.business.business_id}
+                  onChange={(e) => onSelectBusiness(e.target.value)}
+                >
+                  {accessibleList.map((b) => (
+                    <option key={b.business_id} value={b.business_id}>
+                      {b.name} ({b.category})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
             <h2 style={{ margin: "6px 0 0", fontSize: 22 }}>{workspace.business.name}</h2>
           </div>
 

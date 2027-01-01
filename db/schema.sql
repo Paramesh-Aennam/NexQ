@@ -9,7 +9,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- Enumerated Types
 -- ---------------------------------------------------------------------------
 DO $$ BEGIN
-    CREATE TYPE user_role AS ENUM ('CUSTOMER', 'OWNER', 'STAFF');
+    CREATE TYPE user_role AS ENUM ('CUSTOMER', 'OWNER', 'STAFF', 'ADMIN');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role user_role NOT NULL DEFAULT 'CUSTOMER',
     is_guest BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     language ui_language NOT NULL DEFAULT 'EN',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

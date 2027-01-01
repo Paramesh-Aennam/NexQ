@@ -13,6 +13,7 @@ from psycopg import AsyncConnection
 from app.errors import AppError
 from app.ml_predictor import FEATURE_NAMES, model_cache
 from app.modules.discovery.service import normalize_sector_code
+from app.security import is_platform_admin
 
 
 def _build_candidates() -> list[tuple[str, Any]]:
@@ -46,25 +47,51 @@ def _build_candidates() -> list[tuple[str, Any]]:
 
 async def get_owner_dashboard(
     conn: AsyncConnection,
-    owner_user_id: UUID,
+    user: dict[str, Any],
+    requested_business_id: UUID | None = None,
 ) -> dict[str, Any]:
+    is_admin = is_platform_admin(user)
     async with conn.cursor() as cur:
-        await cur.execute(
-            """
-            SELECT business_id, name, category::text AS category, address,
-                   is_open, operating_hours, reputation_score, total_ratings
-            FROM businesses
-            WHERE owner_id = %s
-            ORDER BY created_at ASC;
-            """,
-            (owner_user_id,),
-        )
+        if is_admin:
+            await cur.execute(
+                """
+                SELECT business_id, owner_id, name, category::text AS category, address,
+                       is_open, operating_hours, reputation_score, total_ratings
+                FROM businesses
+                ORDER BY created_at ASC;
+                """
+            )
+        else:
+            await cur.execute(
+                """
+                SELECT business_id, owner_id, name, category::text AS category, address,
+                       is_open, operating_hours, reputation_score, total_ratings
+                FROM businesses
+                WHERE owner_id = %s
+                ORDER BY created_at ASC;
+                """,
+                (user["user_id"],),
+            )
         businesses = await cur.fetchall()
-        biz_ids = [b["business_id"] for b in businesses]
+        all_biz_ids = [b["business_id"] for b in businesses]
+
+        if requested_business_id is not None:
+            if requested_business_id not in all_biz_ids:
+                await cur.execute(
+                    "SELECT business_id FROM businesses WHERE business_id = %s;",
+                    (requested_business_id,),
+                )
+                if await cur.fetchone() is None:
+                    raise AppError("NOT_FOUND", "Business not found.", 404)
+                raise AppError("FORBIDDEN", "You do not own this business.", 403)
+            biz_ids = [requested_business_id]
+        else:
+            biz_ids = all_biz_ids
 
         if not biz_ids:
             return {
                 "businesses": [],
+                "scoped_business_id": str(requested_business_id) if requested_business_id else None,
                 "metrics": {
                     "served_today": 0,
                     "no_shows_today": 0,
@@ -181,6 +208,7 @@ async def get_owner_dashboard(
         "businesses": [
             {
                 "business_id": str(b["business_id"]),
+                "owner_id": str(b["owner_id"]),
                 "name": b["name"],
                 "category": b["category"],
                 "address": b["address"],
@@ -191,6 +219,7 @@ async def get_owner_dashboard(
             }
             for b in businesses
         ],
+        "scoped_business_id": str(requested_business_id) if requested_business_id else None,
         "metrics": {
             "served_today": int(ticket_stats["served_today"]),
             "no_shows_today": int(ticket_stats["no_shows_today"]),
@@ -250,11 +279,11 @@ async def get_owner_dashboard(
 async def retrain_queue_model(
     conn: AsyncConnection,
     queue_id: UUID,
-    owner_user_id: UUID,
+    user: dict[str, Any],
 ) -> dict[str, Any]:
     """
     Monthly owner-triggered retraining pipeline (Section 4.7 B & GEMINI.md #7):
-      1. Verify owner owns queue's business.
+      1. Verify owner owns queue's business (or user is platform ADMIN).
       2. Pull last 30 days of service_logs_and_feedback for queue_id.
       3. Filter outliers where |z-score| > 3.0 on actual_wait_mins.
       4. 80/20 split, fit Ridge, RandomForestRegressor, GradientBoostingRegressor.
@@ -278,7 +307,7 @@ async def retrain_queue_model(
         q_row = await cur.fetchone()
         if q_row is None:
             raise AppError("NOT_FOUND", "Queue not found.", 404)
-        if q_row["owner_id"] != owner_user_id:
+        if not is_platform_admin(user) and q_row["owner_id"] != user["user_id"]:
             raise AppError("FORBIDDEN", "Only the business owner can retrain this queue model.", 403)
 
         await cur.execute(
@@ -495,6 +524,16 @@ async def create_owner_business(
 
     async with conn.cursor() as cur:
         await cur.execute(
+            "SELECT user_id, role::text AS role FROM users WHERE user_id = %s;",
+            (owner_user_id,),
+        )
+        owner_row = await cur.fetchone()
+        if owner_row is None:
+            raise AppError("NOT_FOUND", "Target owner account not found.", 404)
+        if owner_row["role"] not in ("OWNER", "ADMIN"):
+            raise AppError("VALIDATION_ERROR", "Assigned user must have OWNER or ADMIN role.", 422)
+
+        await cur.execute(
             """
             INSERT INTO sectors (sector_code, display_name, default_service_mins, is_custom)
             VALUES (%s, %s, %s, TRUE)
@@ -559,6 +598,7 @@ async def create_owner_business(
     return {
         "business": {
             "business_id": str(biz["business_id"]),
+            "owner_id": str(owner_user_id),
             "name": biz["name"],
             "category": biz["category"],
             "address": biz["address"],

@@ -72,11 +72,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const activeTicket =
     tickets.find((tk) => tk.status === "CALLED" || tk.status === "WAITING") ?? null;
 
+  const canActAsCustomer = useCallback(
+    (u?: UserProfile | null, overrideRole?: string) => {
+      const r = overrideRole ?? u?.role;
+      return r === "CUSTOMER" || r === "ADMIN" || Boolean(u?.is_admin);
+    },
+    []
+  );
+
   const refreshCustomerState = useCallback(
     async (overrideToken?: string, overrideRole?: string, includeMe = true) => {
       const authToken = overrideToken ?? token;
       const role = overrideRole ?? user?.role;
-      if (!authToken || role !== "CUSTOMER") return;
+      if (!authToken || (!canActAsCustomer(user, role))) return;
       if (includeMe) {
         const [tkRes, apRes, meRes] = await Promise.all([
           api.myTickets(authToken),
@@ -121,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setUser(res.user);
         void i18n.changeLanguage(res.user.language);
-        if (res.user.role === "CUSTOMER") {
+        if (canActAsCustomer(res.user)) {
           await refreshCustomerState(token, res.user.role, false);
         }
       })
@@ -174,11 +182,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (chimesEnabled) playTurnChime("points");
       }
 
-      if (user.role === "CUSTOMER") {
+      if (canActAsCustomer(user)) {
         void refreshCustomerState(token, user.role);
       }
     },
-    [token, user, chimesEnabled, refreshCustomerState]
+    [token, user, chimesEnabled, refreshCustomerState, canActAsCustomer]
   );
 
   const { connected: wsConnected, status: wsStatus } = useQueueStream(
@@ -186,8 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     handleQueueEvent,
     {
       onRefresh: () => {
-        if (token && user?.role === "CUSTOMER") {
-          void refreshCustomerState(token, user.role);
+        if (token && canActAsCustomer(user)) {
+          void refreshCustomerState(token, user?.role);
         }
       },
     }
@@ -214,12 +222,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(auth.user);
       setAuthLoading(false);
       void i18n.changeLanguage(auth.user.language);
-      if (auth.user.role === "CUSTOMER") {
+      if (canActAsCustomer(auth.user)) {
         await refreshCustomerState(auth.access_token, auth.user.role, false);
       }
       return auth.user;
     },
-    [i18n, refreshCustomerState]
+    [i18n, refreshCustomerState, canActAsCustomer]
   );
 
   const logout = useCallback(() => {
@@ -240,14 +248,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (ticket.position_in_line <= 2 && chimesEnabled) {
         playTurnChime("approaching");
       }
-      if (token && user && user.role === "CUSTOMER") {
+      if (token && user && canActAsCustomer(user)) {
         void api
           .myTickets(token)
           .then((res) => setTickets(res.tickets))
           .catch(() => {});
       }
     },
-    [chimesEnabled, token, user, refreshCustomerState]
+    [chimesEnabled, token, user, refreshCustomerState, canActAsCustomer]
   );
 
   const registerBookedAppointment = useCallback(

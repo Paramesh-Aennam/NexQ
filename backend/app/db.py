@@ -81,6 +81,9 @@ async def ensure_schema_updates(pool: AsyncConnectionPool) -> None:
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_guest BOOLEAN NOT NULL DEFAULT FALSE;"
             )
             await cur.execute(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;"
+            )
+            await cur.execute(
                 "ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'ADMIN';"
             )
             await cur.execute(

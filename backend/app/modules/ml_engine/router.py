@@ -5,14 +5,15 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from app.cache import invalidate_live_queue_caches, invalidate_sector_caches
 from app.db import get_db
+from app.errors import AppError
 from app.modules.ml_engine import service
-from app.security import require_role
+from app.security import is_platform_admin, require_role
 
 router = APIRouter(prefix="/api/v1/owner", tags=["Owner & ML Retraining"])
 
@@ -27,25 +28,33 @@ class CreateBusinessRequest(BaseModel):
     service_type: str = Field(..., min_length=2, max_length=120)
     default_service_mins: float = Field(6.0, gt=0.5, le=120.0)
     num_counters: int = Field(2, ge=1, le=10)
+    owner_id: UUID | None = None
 
 
 @router.get("/dashboard")
 async def owner_dashboard(
-    user: dict[str, Any] = Depends(require_role("OWNER")),
+    business_id: UUID | None = Query(None),
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
-    return await service.get_owner_dashboard(conn, user["user_id"])
+    return await service.get_owner_dashboard(conn, user, business_id)
 
 
 @router.post("/businesses", status_code=201)
 async def create_business(
     req: CreateBusinessRequest,
-    user: dict[str, Any] = Depends(require_role("OWNER")),
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
+    target_owner_id = user["user_id"]
+    if req.owner_id is not None and req.owner_id != user["user_id"]:
+        if not is_platform_admin(user):
+            raise AppError("FORBIDDEN", "Only platform admins can assign businesses to another owner.", 403)
+        target_owner_id = req.owner_id
+
     res = await service.create_owner_business(
         conn=conn,
-        owner_user_id=user["user_id"],
+        owner_user_id=target_owner_id,
         name=req.name,
         sector_name=req.sector_name,
         address=req.address,
@@ -64,9 +73,9 @@ async def create_business(
 @router.post("/queues/{queue_id}/retrain")
 async def retrain_queue(
     queue_id: UUID,
-    user: dict[str, Any] = Depends(require_role("OWNER")),
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
-    res = await service.retrain_queue_model(conn, queue_id, user["user_id"])
+    res = await service.retrain_queue_model(conn, queue_id, user)
     invalidate_live_queue_caches()
     return res

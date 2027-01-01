@@ -19,6 +19,8 @@ export interface UserProfile {
   phone: string;
   email: string;
   role: UserRole;
+  is_admin?: boolean;
+  is_active?: boolean;
   is_guest?: boolean;
   language: UiLanguage;
   customer_id?: string | null;
@@ -187,6 +189,11 @@ export interface StaffWorkspace {
     reputation_score: number;
     total_ratings: number;
   };
+  accessible_businesses?: Array<{
+    business_id: string;
+    name: string;
+    category: BusinessCategory;
+  }>;
   queues: Array<{
     queue_id: string;
     queue_number: number;
@@ -232,8 +239,10 @@ export interface StaffWorkspace {
 }
 
 export interface OwnerDashboard {
+  scoped_business_id?: string | null;
   businesses: Array<{
     business_id: string;
+    owner_id?: string;
     name: string;
     category: BusinessCategory;
     address: string;
@@ -372,6 +381,7 @@ export interface StoreTvBoard {
 
 export interface AdminBusinessRow {
   business_id: string;
+  owner_id: string;
   name: string;
   category: BusinessCategory;
   address: string;
@@ -384,6 +394,87 @@ export interface AdminBusinessRow {
   owner_name: string;
   owner_email: string;
   queue_count: number;
+  counter_count?: number;
+  staff_count?: number;
+  waiting_count?: number;
+  created_at: string;
+}
+
+export interface BusinessStaffMember {
+  staff_id: string;
+  user_id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: "CASHIER" | "MANAGER" | "SUPPORT";
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AdminOverviewCounts {
+  users: number;
+  owners: number;
+  staff: number;
+  customers: number;
+  admins: number;
+  businesses: number;
+  approved_businesses: number;
+  suspended_businesses: number;
+  queues: number;
+  active_waiting: number;
+  served_today: number;
+  rewards: number;
+  sectors: number;
+  reviews: number;
+}
+
+export interface AdminUserRow {
+  user_id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: UserRole;
+  is_guest: boolean;
+  is_active: boolean;
+  staff_business_id: string | null;
+  staff_business_name: string | null;
+  owned_businesses: Array<{ business_id: string; name: string }>;
+  created_at: string;
+}
+
+export interface AdminQueueRow {
+  queue_id: string;
+  queue_number: number;
+  business_id: string;
+  business_name: string;
+  category: BusinessCategory;
+  service_type: string;
+  waiting_count: number;
+  active_counters: number;
+  is_gatekeeper_paused: boolean;
+  rolling_avg_service_mins: number;
+  ml_algorithm: string;
+}
+
+export interface AdminRewardRow {
+  reward_id: string;
+  business_id: string | null;
+  business_name: string | null;
+  name: string;
+  points_required: number;
+  type: "DISCOUNT" | "VOUCHER" | "PERK";
+  description: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AdminReviewRow {
+  log_id: string;
+  business_id: string;
+  business_name: string;
+  customer_name: string;
+  star_rating: number;
+  comment: string | null;
   created_at: string;
 }
 

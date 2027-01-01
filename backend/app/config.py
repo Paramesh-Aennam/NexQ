@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     QR_EXPIRY_MINUTES: int = 120
     MODELS_DIR: str = str(ROOT_DIR / "models")
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
-    ADMIN_EMAILS: str = "owner@nexq.app"
+    ADMIN_EMAILS: str = "admin@nexq.app"
     VAPID_PUBLIC_KEY: str = ""
     VAPID_PRIVATE_KEY: str = ""
     VAPID_SUBJECT: str = "mailto:admin@nexq.app"

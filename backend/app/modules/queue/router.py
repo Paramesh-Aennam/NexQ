@@ -19,7 +19,7 @@ from app.modules.queue.schemas import (
     GuestJoinQueueRequest,
     JoinQueueRequest,
 )
-from app.security import get_ticket_principal, require_role
+from app.security import ensure_customer_profile, get_ticket_principal, is_platform_admin, require_role
 
 router = APIRouter(prefix="/api/v1", tags=["Queue"])
 
@@ -63,8 +63,9 @@ async def join_queue(
     user: dict[str, Any] = Depends(require_role("CUSTOMER")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
+    customer_id = await ensure_customer_profile(conn, user)
     result, snapshot = await service.join_queue(
-        conn, user["customer_id"], queue_id, req.is_priority_pass
+        conn, customer_id, queue_id, req.is_priority_pass
     )
     invalidate_live_queue_caches()
     await notification_hub.publish_queue_snapshot(queue_id, snapshot)
@@ -90,7 +91,8 @@ async def my_tickets(
     user: dict[str, Any] = Depends(require_role("CUSTOMER")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
-    tickets = await service.list_my_tickets(conn, user["customer_id"])
+    customer_id = await ensure_customer_profile(conn, user)
+    tickets = await service.list_my_tickets(conn, customer_id)
     return {"tickets": tickets}
 
 
@@ -116,13 +118,18 @@ async def leave_ticket(
                 "This walk-in token can only cancel its own ticket.",
                 403,
             )
-    elif user["role"] != "CUSTOMER":
+    elif user["role"] != "CUSTOMER" and not is_platform_admin(user):
         raise AppError(
             "FORBIDDEN",
             f"Access requires role CUSTOMER, got {user['role']}.",
             403,
         )
-    result, snapshot = await service.leave_ticket(conn, user["customer_id"], ticket_id)
+    customer_id = (
+        user["customer_id"]
+        if user["role"] == "GUEST_TICKET"
+        else await ensure_customer_profile(conn, user)
+    )
+    result, snapshot = await service.leave_ticket(conn, customer_id, ticket_id)
     invalidate_live_queue_caches()
     await notification_hub.publish_queue_snapshot(snapshot["queue_id"], snapshot)
     return result

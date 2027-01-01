@@ -100,8 +100,11 @@ export function StoreDetailPage() {
       navigate("/login", { state: { from: `/store/${id ?? ""}` } });
       return;
     }
-    if (user.role !== "CUSTOMER") {
-      const msg = t("errors.FORBIDDEN");
+    if (user.role !== "CUSTOMER" && user.role !== "ADMIN" && !user.is_admin) {
+      const msg =
+        user.role === "OWNER"
+          ? "Owner accounts manage businesses and cannot join customer queues. Sign in with a Customer account to join."
+          : t("errors.FORBIDDEN");
       setActionError(msg);
       if (rethrow) throw new Error(msg);
       return;
@@ -141,8 +144,8 @@ export function StoreDetailPage() {
       navigate("/login", { state: { from: `/store/${id ?? ""}` } });
       return;
     }
-    if (user.role !== "CUSTOMER") {
-      setActionError("Sign in with a Customer account to book advance appointments.");
+    if (user.role !== "CUSTOMER" && user.role !== "ADMIN" && !user.is_admin) {
+      setActionError("Sign in with a Customer or Admin account to book advance appointments.");
       return;
     }
     setActionBusy(true);

@@ -11,14 +11,15 @@ All REST endpoints are prefixed with `/api/v1`. All timestamps use ISO-8601 UTC 
   ```json
   {
     "sub": "<user_id UUID>",
-    "role": "CUSTOMER | OWNER | STAFF",
+    "role": "CUSTOMER | OWNER | STAFF | ADMIN",
     "email": "user@example.com",
     "exp": 1760000000
   }
   ```
-- **Role Guards (`require_role(...)`):**
+- **Role Guards (`require_role(...)`, `require_admin`):**
   - Missing/invalid/expired bearer token -> `401 Unauthorized`
-  - Valid token with insufficient role -> `403 Forbidden`
+  - Valid token with insufficient role or accessing another owner/business tenant -> `403 Forbidden`
+  - `ADMIN` (role `ADMIN` or configured in `ADMIN_EMAILS`) has platform-wide superuser access across all businesses, owner/staff portals, and customer actions; regular `OWNER` and `STAFF` accounts are strictly tenant-isolated to their own authorized businesses (`owner_id` / `staff.business_id`).
 - **Single-Ticket Walk-In Session Token (`scope: "ticket"`):**
   - Issued by `POST /api/v1/queues/{queue_id}/guest-join` for frictionless `/join/:storeId` walk-in onboarding.
   - Claims: `{sub: "<customer_id>", role: "GUEST_TICKET", scope: "ticket", ticket_id: "NQ-...", queue_id: "<UUID>", iat, exp}`.
@@ -140,10 +141,25 @@ Evaluated on `(people_ahead, est_wait_mins)`:
 - `POST /api/v1/staff/counters/{counter_id}/no-show` (`STAFF` | `OWNER`) -> `{ticket_id?}` -> `{counter, ticket}`
 - `PATCH /api/v1/staff/queues/{queue_id}/gatekeeper` (`STAFF` | `OWNER`) -> `{is_paused: bool}` -> `{queue}`
 
-### Owner Dashboard, Venue Creation & ML Retraining
-- `GET /api/v1/owner/dashboard` (`OWNER`) -> `{businesses, metrics, queues, recent_reviews, qr_rejections}`
-- `POST /api/v1/owner/businesses` (`OWNER`) -> `{name, sector_name, address, lat, lng, operating_hours, service_type, default_service_mins, num_counters}` -> `201 {business, queue, sector_code}`
-- `POST /api/v1/owner/queues/{queue_id}/retrain` (`OWNER`) -> `{queue_id, deployed, reason, previous_mae, candidate_algorithm, candidate_mae, candidate_rmse, candidates_evaluated, outliers_removed, total_samples, trained_samples, validation_samples, last_trained_date}`
+### Owner Dashboard, Venue Creation, Staff CRUD & ML Retraining
+- `GET /api/v1/owner/dashboard?business_id=` (`OWNER` | `ADMIN`, tenant-isolated) -> `{businesses, scoped_business_id, metrics, queues, recent_reviews, qr_rejections}`
+- `POST /api/v1/owner/businesses` (`OWNER` | `ADMIN`) -> `{name, sector_name, address, lat, lng, operating_hours, service_type, default_service_mins, num_counters, owner_id?}` -> `201 {business, queue, sector_code}`
+- `DELETE /api/v1/businesses/{business_id}` (`OWNER` | `ADMIN`, tenant-isolated) -> `{deleted, business_id}`
+- `PATCH /api/v1/businesses/{business_id}/settings` (`OWNER` | `ADMIN`, tenant-isolated) -> `{business}`
+- `POST /api/v1/businesses/{business_id}/queues` & `DELETE /api/v1/businesses/{business_id}/queues/{queue_id}` (`OWNER` | `ADMIN`)
+- `POST /api/v1/businesses/{business_id}/counters` (`OWNER` | `ADMIN`)
+- `GET /api/v1/businesses/{business_id}/staff`, `POST /api/v1/businesses/{business_id}/staff`, `DELETE /api/v1/businesses/{business_id}/staff/{staff_id}` (`OWNER` | `ADMIN`, tenant-isolated)
+- `POST /api/v1/businesses/{business_id}/rewards` & `DELETE /api/v1/businesses/{business_id}/rewards/{reward_id}` (`OWNER` | `ADMIN`)
+- `POST /api/v1/owner/queues/{queue_id}/retrain` (`OWNER` | `ADMIN`, tenant-isolated) -> `{queue_id, deployed, reason, previous_mae, candidate_algorithm, candidate_mae, candidate_rmse, candidates_evaluated, outliers_removed, total_samples, trained_samples, validation_samples, last_trained_date}`
+
+### Platform Admin Control (`ADMIN`)
+- `GET /api/v1/admin/overview` -> `{counts}`
+- `GET /api/v1/admin/businesses`, `POST /api/v1/admin/businesses`, `PATCH /api/v1/admin/businesses/{business_id}/status`, `PATCH /api/v1/admin/businesses/{business_id}/owner`, `DELETE /api/v1/admin/businesses/{business_id}`
+- `GET /api/v1/admin/queues`, `DELETE /api/v1/admin/queues/{queue_id}`
+- `GET /api/v1/admin/users`, `POST /api/v1/admin/users`, `PATCH /api/v1/admin/users/{user_id}`, `DELETE /api/v1/admin/users/{user_id}`
+- `GET /api/v1/admin/rewards`, `POST /api/v1/admin/rewards`, `DELETE /api/v1/admin/rewards/{reward_id}`
+- `DELETE /api/v1/admin/sectors/{sector_code}`
+- `GET /api/v1/admin/reviews`, `DELETE /api/v1/admin/reviews/{log_id}`
 
 ### Rewards & Post-Visit Feedback
 - `GET /api/v1/rewards` -> `{rewards, customer_summary?}`

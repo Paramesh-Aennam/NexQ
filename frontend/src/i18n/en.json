@@ -218,6 +218,8 @@
     "INSUFFICIENT_TRAINING_DATA": "Need at least 30 completed logs to train the ML model.",
     "RATE_LIMITED": "Too many requests. Please wait a minute and retry.",
     "SECTOR_EXISTS": "A sector with this name already exists.",
+    "SECTOR_IN_USE": "Cannot delete a sector while businesses still belong to it.",
+    "ACCOUNT_DISABLED": "This account has been disabled by an administrator.",
     "TICKET_NOT_WAITING": "This ticket can no longer be cancelled.",
     "APPOINTMENT_NOT_BOOKED": "This appointment can no longer be cancelled.",
     "INVALID_CREDENTIALS": "Invalid email or password.",

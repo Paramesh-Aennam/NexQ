@@ -12,7 +12,7 @@ from psycopg import AsyncConnection
 from app.config import get_settings
 from app.errors import AppError
 from app.modules.rewards_feedback.service import evaluate_badges
-from app.security import parse_and_verify_qr_token
+from app.security import is_platform_admin, parse_and_verify_qr_token
 
 
 async def _record_qr_audit(
@@ -95,12 +95,13 @@ async def verify_qr_checkin(
             )
             raise AppError("QR_INVALID_SIGNATURE", "QR check-in pass not recognized.", 401)
 
-        if user["role"] == "STAFF" and user.get("staff_business_id") != pass_row["business_id"]:
-            await conn.rollback()
-            raise AppError("FORBIDDEN", "Staff member cannot verify QR passes for another business.", 403)
-        if user["role"] == "OWNER" and pass_row["owner_id"] != user["user_id"]:
-            await conn.rollback()
-            raise AppError("FORBIDDEN", "Owner cannot verify QR passes for another business.", 403)
+        if not is_platform_admin(user):
+            if user["role"] == "STAFF" and user.get("staff_business_id") != pass_row["business_id"]:
+                await conn.rollback()
+                raise AppError("FORBIDDEN", "Staff member cannot verify QR passes for another business.", 403)
+            if user["role"] == "OWNER" and pass_row["owner_id"] != user["user_id"]:
+                await conn.rollback()
+                raise AppError("FORBIDDEN", "Owner cannot verify QR passes for another business.", 403)
 
         if pass_row["expires_at"] < now:
             await conn.rollback()

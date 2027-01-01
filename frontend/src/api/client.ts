@@ -1,9 +1,15 @@
 import type {
   AdminBusinessRow,
+  AdminOverviewCounts,
+  AdminQueueRow,
+  AdminReviewRow,
+  AdminRewardRow,
+  AdminUserRow,
   AppointmentInfo,
   AuthResponse,
   BusinessCategory,
   BusinessReview,
+  BusinessStaffMember,
   BusinessSummary,
   CounterStatus,
   GuestJoinResponse,
@@ -388,8 +394,10 @@ export const api = {
       token
     ),
 
-  ownerDashboard: (token: string) =>
-    request<OwnerDashboard>("/api/v1/owner/dashboard", {}, token),
+  ownerDashboard: (token: string, businessId?: string) => {
+    const qs = businessId ? `?business_id=${encodeURIComponent(businessId)}` : "";
+    return request<OwnerDashboard>(`/api/v1/owner/dashboard${qs}`, {}, token);
+  },
 
   createBusiness: (
     token: string,
@@ -403,10 +411,11 @@ export const api = {
       service_type: string;
       default_service_mins: number;
       num_counters: number;
+      owner_id?: string;
     }
   ) =>
     request<{
-      business: { business_id: string; name: string; category: string };
+      business: { business_id: string; owner_id?: string; name: string; category: string };
       queue: { queue_id: string; queue_number: number; service_type: string };
       sector_code: string;
     }>(
@@ -415,6 +424,74 @@ export const api = {
         method: "POST",
         body: JSON.stringify(payload),
       },
+      token
+    ),
+
+  deleteBusiness: (token: string, businessId: string) =>
+    request<{ deleted: boolean; business_id: string }>(
+      `/api/v1/businesses/${businessId}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  listBusinessStaff: (token: string, businessId: string) =>
+    request<{ business_id: string; staff: BusinessStaffMember[] }>(
+      `/api/v1/businesses/${businessId}/staff`,
+      {},
+      token
+    ),
+
+  createBusinessStaff: (
+    token: string,
+    businessId: string,
+    payload: {
+      name: string;
+      email: string;
+      phone: string;
+      password: string;
+      staff_role: "CASHIER" | "MANAGER" | "SUPPORT";
+    }
+  ) =>
+    request<{ staff: BusinessStaffMember }>(
+      `/api/v1/businesses/${businessId}/staff`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+
+  deleteBusinessStaff: (token: string, businessId: string, staffId: string) =>
+    request<{ deleted: boolean; staff_id: string }>(
+      `/api/v1/businesses/${businessId}/staff/${staffId}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  deleteBusinessQueue: (token: string, businessId: string, queueId: string) =>
+    request<{ deleted: boolean; queue_id: string }>(
+      `/api/v1/businesses/${businessId}/queues/${queueId}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  createBusinessReward: (
+    token: string,
+    businessId: string,
+    payload: {
+      name: string;
+      points_required: number;
+      type: "DISCOUNT" | "VOUCHER" | "PERK";
+      description: string;
+    }
+  ) =>
+    request<{ reward: RewardItem }>(
+      `/api/v1/businesses/${businessId}/rewards`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+
+  deleteBusinessReward: (token: string, businessId: string, rewardId: string) =>
+    request<{ deleted: boolean; reward_id: string }>(
+      `/api/v1/businesses/${businessId}/rewards/${rewardId}`,
+      { method: "DELETE" },
       token
     ),
 
@@ -470,6 +547,9 @@ export const api = {
       token
     ),
 
+  adminOverview: (token: string) =>
+    request<{ counts: AdminOverviewCounts }>("/api/v1/admin/overview", {}, token),
+
   adminListBusinesses: (token: string) =>
     request<{ count: number; businesses: AdminBusinessRow[] }>(
       "/api/v1/admin/businesses",
@@ -477,14 +557,152 @@ export const api = {
       token
     ),
 
+  adminCreateBusiness: (
+    token: string,
+    payload: {
+      owner_id?: string;
+      name: string;
+      sector_name: string;
+      address: string;
+      lat: number;
+      lng: number;
+      operating_hours: string;
+      service_type: string;
+      default_service_mins: number;
+      num_counters: number;
+    }
+  ) =>
+    request<{
+      business: { business_id: string; name: string; category: string };
+      queue: { queue_id: string; queue_number: number; service_type: string };
+      sector_code: string;
+    }>(
+      "/api/v1/admin/businesses",
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+
   adminUpdateBusinessStatus: (
     token: string,
     businessId: string,
-    payload: { approval_status: "APPROVED" | "PENDING" | "SUSPENDED"; is_verified?: boolean }
+    payload: {
+      approval_status: "APPROVED" | "PENDING" | "SUSPENDED";
+      is_verified?: boolean;
+      is_open?: boolean;
+    }
   ) =>
     request<{ business: Record<string, unknown> }>(
       `/api/v1/admin/businesses/${businessId}/status`,
       { method: "PATCH", body: JSON.stringify(payload) },
+      token
+    ),
+
+  adminAssignBusinessOwner: (token: string, businessId: string, ownerId: string) =>
+    request<{ business: Record<string, unknown> }>(
+      `/api/v1/admin/businesses/${businessId}/owner`,
+      { method: "PATCH", body: JSON.stringify({ owner_id: ownerId }) },
+      token
+    ),
+
+  adminDeleteBusiness: (token: string, businessId: string) =>
+    request<{ deleted: boolean; business_id: string }>(
+      `/api/v1/admin/businesses/${businessId}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  adminListQueues: (token: string) =>
+    request<{ count: number; queues: AdminQueueRow[] }>("/api/v1/admin/queues", {}, token),
+
+  adminDeleteQueue: (token: string, queueId: string) =>
+    request<{ deleted: boolean; queue_id: string }>(
+      `/api/v1/admin/queues/${queueId}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  adminListUsers: (token: string, role?: string) => {
+    const qs = role ? `?role=${encodeURIComponent(role)}` : "";
+    return request<{ count: number; users: AdminUserRow[] }>(`/api/v1/admin/users${qs}`, {}, token);
+  },
+
+  adminCreateUser: (
+    token: string,
+    payload: {
+      name: string;
+      email: string;
+      phone: string;
+      password: string;
+      role: UserRole;
+      language?: UiLanguage;
+      business_id?: string;
+      staff_role?: "CASHIER" | "MANAGER" | "SUPPORT";
+    }
+  ) =>
+    request<{ user: AdminUserRow }>(
+      "/api/v1/admin/users",
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+
+  adminUpdateUser: (
+    token: string,
+    userId: string,
+    payload: { name?: string; role?: UserRole; is_active?: boolean }
+  ) =>
+    request<{ user: Record<string, unknown> }>(
+      `/api/v1/admin/users/${userId}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token
+    ),
+
+  adminDeleteUser: (token: string, userId: string) =>
+    request<{ deleted: boolean; user_id: string }>(
+      `/api/v1/admin/users/${userId}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  adminListRewards: (token: string) =>
+    request<{ count: number; rewards: AdminRewardRow[] }>("/api/v1/admin/rewards", {}, token),
+
+  adminCreateReward: (
+    token: string,
+    payload: {
+      business_id?: string | null;
+      name: string;
+      points_required: number;
+      type: "DISCOUNT" | "VOUCHER" | "PERK";
+      description: string;
+    }
+  ) =>
+    request<{ reward: AdminRewardRow }>(
+      "/api/v1/admin/rewards",
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+
+  adminDeleteReward: (token: string, rewardId: string) =>
+    request<{ deleted: boolean; reward_id: string }>(
+      `/api/v1/admin/rewards/${rewardId}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  adminDeleteSector: (token: string, sectorCode: string) =>
+    request<{ deleted: boolean; sector_code: string }>(
+      `/api/v1/admin/sectors/${encodeURIComponent(sectorCode)}`,
+      { method: "DELETE" },
+      token
+    ),
+
+  adminListReviews: (token: string) =>
+    request<{ count: number; reviews: AdminReviewRow[] }>("/api/v1/admin/reviews", {}, token),
+
+  adminDeleteReview: (token: string, logId: string) =>
+    request<{ deleted: boolean; log_id: string }>(
+      `/api/v1/admin/reviews/${logId}`,
+      { method: "DELETE" },
       token
     ),
 

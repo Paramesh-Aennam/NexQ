@@ -12,7 +12,7 @@ from app.db import get_db
 from app.modules.notifications.hub import notification_hub
 from app.modules.rewards_feedback import service
 from app.modules.rewards_feedback.schemas import SubmitFeedbackRequest
-from app.security import get_optional_user, require_role
+from app.security import ensure_customer_profile, get_optional_user, is_platform_admin, require_role
 
 router = APIRouter(prefix="/api/v1", tags=["Rewards & Feedback"])
 
@@ -23,7 +23,9 @@ async def list_rewards(
     user: dict[str, Any] | None = Depends(get_optional_user),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
-    customer_id = user.get("customer_id") if user and user["role"] == "CUSTOMER" else None
+    customer_id = None
+    if user and (user["role"] == "CUSTOMER" or is_platform_admin(user)):
+        customer_id = await ensure_customer_profile(conn, user)
     return await service.get_rewards_overview(conn, customer_id, business_id)
 
 
@@ -33,7 +35,8 @@ async def redeem_reward(
     user: dict[str, Any] = Depends(require_role("CUSTOMER")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
-    return await service.redeem_reward(conn, user["customer_id"], reward_id)
+    customer_id = await ensure_customer_profile(conn, user)
+    return await service.redeem_reward(conn, customer_id, reward_id)
 
 
 @router.post("/feedback")
@@ -42,14 +45,15 @@ async def submit_feedback(
     user: dict[str, Any] = Depends(require_role("CUSTOMER")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
+    customer_id = await ensure_customer_profile(conn, user)
     result, queue_id = await service.submit_feedback(
-        conn, user["customer_id"], req.ticket_id, req.star_rating, req.comment
+        conn, customer_id, req.ticket_id, req.star_rating, req.comment
     )
     await notification_hub.publish(
         queue_id,
         "points_awarded",
         {
-            "customer_id": str(user["customer_id"]),
+            "customer_id": str(customer_id),
             "points_awarded": result["points_awarded"],
             "new_loyalty_points": result["new_loyalty_points"],
             "new_badges": result["new_badges"],

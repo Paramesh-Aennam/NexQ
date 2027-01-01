@@ -10,7 +10,9 @@ from tests.conftest import login_as
 @pytest.mark.asyncio
 async def test_business_settings_queue_crud_admin_moderation_and_push_config(api_client):
     owner = await login_as(api_client, "owner@nexq.app")
+    admin = await login_as(api_client, "admin@nexq.app")
     dash = (await api_client.get("/api/v1/owner/dashboard", headers=owner["headers"])).json()
+    assert len(dash["businesses"]) == 1
     biz_id = dash["businesses"][0]["business_id"]
     biz_name = dash["businesses"][0]["name"]
 
@@ -45,11 +47,19 @@ async def test_business_settings_queue_crud_admin_moderation_and_push_config(api
     )
     assert q_del.status_code == 200
 
+    # Non-admin owner cannot moderate platform businesses via /admin
+    forbid_mod = await api_client.patch(
+        f"/api/v1/admin/businesses/{biz_id}/status",
+        json={"approval_status": "SUSPENDED", "is_verified": False},
+        headers=owner["headers"],
+    )
+    assert forbid_mod.status_code == 403
+
     # Admin suspends business -> disappears from /api/v1/discover
     sus = await api_client.patch(
         f"/api/v1/admin/businesses/{biz_id}/status",
         json={"approval_status": "SUSPENDED", "is_verified": False},
-        headers=owner["headers"],
+        headers=admin["headers"],
     )
     assert sus.status_code == 200
 
@@ -62,7 +72,7 @@ async def test_business_settings_queue_crud_admin_moderation_and_push_config(api
     app_resp = await api_client.patch(
         f"/api/v1/admin/businesses/{biz_id}/status",
         json={"approval_status": "APPROVED", "is_verified": True},
-        headers=owner["headers"],
+        headers=admin["headers"],
     )
     assert app_resp.status_code == 200
 
