@@ -31,6 +31,16 @@ class CreateCounterRequest(BaseModel):
     label: str | None = Field(default=None, max_length=64)
 
 
-class AdminBusinessStatusRequest(BaseModel):
-    approval_status: Literal["APPROVED", "PENDING", "SUSPENDED"]
-    is_verified: bool | None = None
+class CreateBusinessStaffRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=150)
+    email: str = Field(..., min_length=5, max_length=255)
+    phone: str = Field(..., min_length=6, max_length=30)
+    password: str = Field(..., min_length=8, max_length=128)
+    staff_role: Literal["CASHIER", "MANAGER", "SUPPORT"] = "CASHIER"
+
+
+class CreateBusinessRewardRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=150)
+    points_required: int = Field(..., ge=1, le=100000)
+    type: Literal["DISCOUNT", "VOUCHER", "PERK"] = "PERK"
+    description: str = Field(..., min_length=2, max_length=400)

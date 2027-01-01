@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1/qr", tags=["QR Check-In"])
 @router.post("/verify")
 async def verify_qr(
     req: QRVerifyRequest,
-    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER")),
+    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     result, queue_id = await service.verify_qr_checkin(conn, req.qr_token, user)

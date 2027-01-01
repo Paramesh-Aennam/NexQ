@@ -55,7 +55,9 @@ export function LiveTicketPage() {
   } = useAuth();
 
   // Guest single-ticket scoped session fallback when NOT signed in as a full CUSTOMER
-  const isFullCustomer = Boolean(token && user && user.role === "CUSTOMER");
+  const isFullCustomer = Boolean(
+    token && user && (user.role === "CUSTOMER" || user.role === "ADMIN" || user.is_admin)
+  );
   const storedGuest =
     !isFullCustomer
       ? id && id !== "active"

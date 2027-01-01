@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { LogIn, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
+import { Building2, LogIn, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { AuthResponse, UiLanguage } from "../types";
 import { Button, Card, ErrorState } from "./ui";
@@ -12,6 +12,7 @@ interface AuthPanelProps {
 export function AuthPanel({ onSuccess }: AuthPanelProps) {
   const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [signupRole, setSignupRole] = useState<"CUSTOMER" | "OWNER">("CUSTOMER");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -34,7 +35,7 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
           email,
           phone,
           password,
-          role: "CUSTOMER",
+          role: signupRole,
           language: lang,
         });
         onSuccess(res);
@@ -135,13 +136,34 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
           {mode === "register" && (
             <>
               <div>
+                <label className="field-label">Account Type</label>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  <Button
+                    type="button"
+                    variant={signupRole === "CUSTOMER" ? "primary" : "secondary"}
+                    size="sm"
+                    onClick={() => setSignupRole("CUSTOMER")}
+                  >
+                    <Users size={15} /> Customer
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={signupRole === "OWNER" ? "primary" : "secondary"}
+                    size="sm"
+                    onClick={() => setSignupRole("OWNER")}
+                  >
+                    <Building2 size={15} /> Shop Owner
+                  </Button>
+                </div>
+              </div>
+              <div>
                 <label className="field-label">{t("auth.name")}</label>
                 <input
                   className="input"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Aarav Sharma"
+                  placeholder={signupRole === "OWNER" ? "Shop Owner Name" : "Aarav Sharma"}
                 />
               </div>
               <div>
@@ -222,15 +244,14 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
             <ShieldCheck size={14} /> {t("auth.demoAccounts")} (Password123!)
           </div>
           <div style={{ display: "grid", gap: 8 }}>
-            <Button
-              variant="secondary"
-              fullWidth
-              disabled={loading}
-              onClick={() => void quickLogin("customer@nexq.app")}
-            >
-              <Users size={15} /> {t("auth.demoCustomer")}
-            </Button>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <Button
+                variant="secondary"
+                disabled={loading}
+                onClick={() => void quickLogin("customer@nexq.app")}
+              >
+                <Users size={15} /> {t("auth.demoCustomer")}
+              </Button>
               <Button
                 variant="secondary"
                 disabled={loading}
@@ -238,14 +259,31 @@ export function AuthPanel({ onSuccess }: AuthPanelProps) {
               >
                 Staff Demo
               </Button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <Button
                 variant="secondary"
                 disabled={loading}
                 onClick={() => void quickLogin("owner@nexq.app")}
               >
-                Owner Demo
+                <Building2 size={15} /> Owner: Apollo
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={loading}
+                onClick={() => void quickLogin("owner.tech@nexq.app")}
+              >
+                <Building2 size={15} /> Owner: iFix Tech
               </Button>
             </div>
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={loading}
+              onClick={() => void quickLogin("admin@nexq.app")}
+            >
+              <ShieldCheck size={15} /> Platform Admin (Full Control)
+            </Button>
           </div>
         </div>
       </Card>

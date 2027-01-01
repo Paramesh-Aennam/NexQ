@@ -33,7 +33,7 @@ async def get_sectors(
 @router.post("/sectors", status_code=201)
 async def create_sector(
     req: CreateSectorRequest,
-    _: dict[str, Any] = Depends(require_role("OWNER")),
+    _: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     return await service.create_sector(conn, req.name, req.default_service_mins)

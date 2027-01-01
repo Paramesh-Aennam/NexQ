@@ -16,7 +16,7 @@ from app.modules.auth.schemas import (
     RegisterRequest,
     UpgradeGuestRequest,
 )
-from app.security import get_current_user
+from app.security import get_current_user, get_optional_user
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
 
@@ -24,9 +24,10 @@ router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
 @router.post("/register", status_code=201)
 async def register(
     req: RegisterRequest,
+    actor: dict[str, Any] | None = Depends(get_optional_user),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
-    return await service.register_user(conn, req)
+    return await service.register_user(conn, req, actor)
 
 
 @router.post("/login")

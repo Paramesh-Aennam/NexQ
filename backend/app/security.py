@@ -80,7 +80,8 @@ async def _load_user_context(conn: AsyncConnection, user_id: str) -> dict[str, A
         await cur.execute(
             """
             SELECT u.user_id, u.name, u.phone, u.email, u.role::text AS role,
-                   u.is_guest, u.language::text AS language, u.created_at,
+                   u.is_guest, COALESCE(u.is_active, TRUE) AS is_active,
+                   u.language::text AS language, u.created_at,
                    cp.customer_id, cp.on_time_streak, cp.loyalty_points, cp.badges,
                    s.staff_id, s.business_id AS staff_business_id, s.role::text AS staff_role
             FROM users u
@@ -91,7 +92,47 @@ async def _load_user_context(conn: AsyncConnection, user_id: str) -> dict[str, A
             (user_id,),
         )
         row = await cur.fetchone()
-    return dict(row) if row else None
+    if row is None:
+        return None
+    ctx = dict(row)
+    settings = get_settings()
+    ctx["is_admin"] = ctx["role"] == "ADMIN" or str(ctx.get("email", "")).lower() in settings.admin_emails_list
+    return ctx
+
+
+def is_platform_admin(user: dict[str, Any]) -> bool:
+    settings = get_settings()
+    return (
+        user.get("role") == "ADMIN"
+        or bool(user.get("is_admin"))
+        or str(user.get("email", "")).lower() in settings.admin_emails_list
+    )
+
+
+async def ensure_customer_profile(conn: AsyncConnection, user: dict[str, Any]) -> UUID:
+    """Return existing customer_id or provision one cleanly (e.g. for ADMIN acting as a customer)."""
+    if user.get("customer_id"):
+        return user["customer_id"]
+    uid = user["user_id"]
+    async with conn.cursor() as cur:
+        await cur.execute(
+            """
+            INSERT INTO customer_profiles (user_id, on_time_streak, loyalty_points, badges, preferences)
+            VALUES (%s, 0, 0, '[]'::jsonb, '{"audio_chime": true}'::jsonb)
+            ON CONFLICT (user_id) DO NOTHING;
+            """,
+            (uid,),
+        )
+        await cur.execute(
+            "SELECT customer_id FROM customer_profiles WHERE user_id = %s;",
+            (uid,),
+        )
+        row = await cur.fetchone()
+    await conn.commit()
+    if row is None:
+        raise AppError("FORBIDDEN", "Customer profile is unavailable for this account.", 403)
+    user["customer_id"] = row["customer_id"]
+    return row["customer_id"]
 
 
 async def get_current_user(
@@ -113,6 +154,8 @@ async def get_current_user(
     user = await _load_user_context(conn, user_id)
     if user is None:
         raise AppError("UNAUTHORIZED", "Authenticated user record not found.", 401)
+    if not user.get("is_active", True):
+        raise AppError("ACCOUNT_DISABLED", "Account has been disabled by an administrator.", 403)
     return user
 
 
@@ -160,21 +203,20 @@ async def get_optional_user(
 
 def require_role(*allowed_roles: str):
     async def _guard(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-        if user["role"] not in allowed_roles:
-            raise AppError(
-                "FORBIDDEN",
-                f"Access requires role in {list(allowed_roles)}, got {user['role']}.",
-                403,
-            )
-        return user
+        if is_platform_admin(user) or user["role"] in allowed_roles:
+            return user
+        raise AppError(
+            "FORBIDDEN",
+            f"Access requires role in {list(allowed_roles)}, got {user['role']}.",
+            403,
+        )
 
     return _guard
 
 
 async def require_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     """Allow dedicated ADMIN role OR emails explicitly configured in ADMIN_EMAILS."""
-    settings = get_settings()
-    if user["role"] == "ADMIN" or str(user.get("email", "")).lower() in settings.admin_emails_list:
+    if is_platform_admin(user):
         return user
     raise AppError("FORBIDDEN", "Platform admin access required.", 403)
 

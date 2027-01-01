@@ -14,17 +14,29 @@ from app.security import (
     _load_user_context,
     create_access_token,
     hash_password,
+    is_platform_admin,
     verify_password,
 )
 
 
-async def register_user(conn: AsyncConnection, req: RegisterRequest) -> dict[str, Any]:
-    if req.role == "STAFF" and req.business_id is None:
-        raise AppError(
-            "VALIDATION_ERROR",
-            "business_id is required when registering a STAFF user.",
-            422,
-        )
+async def register_user(
+    conn: AsyncConnection,
+    req: RegisterRequest,
+    actor: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if req.role == "STAFF":
+        if req.business_id is None:
+            raise AppError(
+                "VALIDATION_ERROR",
+                "business_id is required when registering a STAFF user.",
+                422,
+            )
+        if actor is None or (not is_platform_admin(actor) and actor.get("role") != "OWNER"):
+            raise AppError(
+                "FORBIDDEN",
+                "Only an authorized business owner or platform admin can register staff accounts.",
+                403,
+            )
 
     async with conn.cursor() as cur:
         await cur.execute(
@@ -60,11 +72,14 @@ async def register_user(conn: AsyncConnection, req: RegisterRequest) -> dict[str
             )
         elif req.role == "STAFF":
             await cur.execute(
-                "SELECT business_id FROM businesses WHERE business_id = %s;",
+                "SELECT business_id, owner_id FROM businesses WHERE business_id = %s;",
                 (req.business_id,),
             )
-            if await cur.fetchone() is None:
+            biz_row = await cur.fetchone()
+            if biz_row is None:
                 raise AppError("NOT_FOUND", "Target business_id not found.", 404)
+            if actor is not None and not is_platform_admin(actor) and biz_row["owner_id"] != actor["user_id"]:
+                raise AppError("FORBIDDEN", "You can only register staff for businesses you own.", 403)
             await cur.execute(
                 """
                 INSERT INTO staff (user_id, business_id, name, role, phone)
@@ -87,7 +102,8 @@ async def login_user(conn: AsyncConnection, email: str, password: str) -> dict[s
     async with conn.cursor() as cur:
         await cur.execute(
             """
-            SELECT user_id, email, password_hash, role::text AS role, is_guest
+            SELECT user_id, email, password_hash, role::text AS role, is_guest,
+                   COALESCE(is_active, TRUE) AS is_active
             FROM users
             WHERE LOWER(email) = LOWER(%s);
             """,
@@ -97,6 +113,8 @@ async def login_user(conn: AsyncConnection, email: str, password: str) -> dict[s
 
     if row is None or row["is_guest"] or not verify_password(password, row["password_hash"]):
         raise AppError("INVALID_CREDENTIALS", "Invalid email or password.", 401)
+    if not row["is_active"]:
+        raise AppError("ACCOUNT_DISABLED", "Account has been disabled by an administrator.", 403)
 
     user_ctx = await _load_user_context(conn, str(row["user_id"]))
     token = create_access_token(row["user_id"], row["role"], row["email"])

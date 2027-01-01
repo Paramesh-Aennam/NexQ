@@ -68,6 +68,10 @@ class ModelCache:
         with self._lock:
             self._cache.clear()
 
+    def evict(self, queue_id: UUID | str) -> None:
+        with self._lock:
+            self._cache.pop(str(queue_id), None)
+
 
 model_cache = ModelCache()
 

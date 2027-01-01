@@ -10,6 +10,7 @@ from psycopg import AsyncConnection, AsyncCursor
 
 from app.errors import AppError
 from app.modules.queue.service import recalculate_queue_positions
+from app.security import is_platform_admin
 
 
 async def _resolve_accessible_business(
@@ -17,7 +18,18 @@ async def _resolve_accessible_business(
     user: dict[str, Any],
     requested_business_id: UUID | None = None,
 ) -> dict[str, Any]:
-    if user["role"] == "STAFF":
+    if is_platform_admin(user):
+        if requested_business_id:
+            await cur.execute(
+                "SELECT business_id, owner_id, name, category::text AS category, reputation_score, total_ratings FROM businesses WHERE business_id = %s;",
+                (requested_business_id,),
+            )
+        else:
+            await cur.execute(
+                "SELECT business_id, owner_id, name, category::text AS category, reputation_score, total_ratings FROM businesses ORDER BY created_at ASC LIMIT 1;"
+            )
+        biz = await cur.fetchone()
+    elif user["role"] == "STAFF":
         biz_id = user.get("staff_business_id")
         if biz_id is None:
             raise AppError("FORBIDDEN", "Staff account is not linked to any business.", 403)
@@ -57,6 +69,8 @@ async def _assert_business_permission(
     business_id: UUID,
     owner_id: UUID,
 ) -> None:
+    if is_platform_admin(user):
+        return
     if user["role"] == "STAFF" and user.get("staff_business_id") != business_id:
         raise AppError("FORBIDDEN", "Staff cannot operate counters of another business.", 403)
     if user["role"] == "OWNER" and owner_id != user["user_id"]:
@@ -121,6 +135,20 @@ async def get_staff_workspace(
         )
         active_tickets = await cur.fetchall()
 
+        if is_platform_admin(user):
+            await cur.execute(
+                "SELECT business_id, name, category::text AS category FROM businesses ORDER BY name ASC;"
+            )
+            accessible_rows = await cur.fetchall()
+        elif user["role"] == "OWNER":
+            await cur.execute(
+                "SELECT business_id, name, category::text AS category FROM businesses WHERE owner_id = %s ORDER BY name ASC;",
+                (user["user_id"],),
+            )
+            accessible_rows = await cur.fetchall()
+        else:
+            accessible_rows = [{"business_id": bid, "name": biz["name"], "category": biz["category"]}]
+
     waiting_tickets = [
         {
             "ticket_id": t["ticket_id"],
@@ -161,6 +189,14 @@ async def get_staff_workspace(
             "reputation_score": float(biz["reputation_score"]),
             "total_ratings": int(biz["total_ratings"]),
         },
+        "accessible_businesses": [
+            {
+                "business_id": str(row["business_id"]),
+                "name": row["name"],
+                "category": row["category"],
+            }
+            for row in accessible_rows
+        ],
         "queues": [
             {
                 "queue_id": str(q["queue_id"]),

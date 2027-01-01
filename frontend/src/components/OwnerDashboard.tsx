@@ -9,17 +9,23 @@ import {
   Clock,
   Copy,
   Layers,
+  MapPin,
   PlusCircle,
   QrCode,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   Star,
   Tags,
+  Trash2,
   Tv,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { api, ApiError } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import type {
+  BusinessStaffMember,
   OwnerDashboard as OwnerDashboardData,
   RetrainResult,
   SectorInfo,
@@ -29,6 +35,8 @@ import { Badge, Button, Card, CrowdPill, EmptyState, ErrorState, Skeleton } from
 
 interface OwnerDashboardProps {
   token: string;
+  businessId?: string;
+  onSelectBusiness?: (businessId: string) => void;
 }
 
 type OwnerTab =
@@ -48,8 +56,10 @@ const OWNER_TABS: Array<{ id: OwnerTab; label: string; icon: typeof BarChart3 }>
   { id: "posters", label: "QR Posters", icon: QrCode },
 ];
 
-export function OwnerDashboard({ token }: OwnerDashboardProps) {
+export function OwnerDashboard({ token, businessId, onSelectBusiness }: OwnerDashboardProps) {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN" || Boolean(user?.is_admin);
   const [activeTab, setActiveTab] = useState<OwnerTab>("overview");
   const [data, setData] = useState<OwnerDashboardData | null>(null);
   const [sectors, setSectors] = useState<SectorInfo[]>([]);
@@ -73,6 +83,23 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
   const [editIsOpen, setEditIsOpen] = useState<boolean>(true);
   const [editHolidayNote, setEditHolidayNote] = useState<string>("");
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
+
+  // Additional Queue Builder & Staff CRUD state
+  const [addQueueBizId, setAddQueueBizId] = useState<string>("");
+  const [newQueueService, setNewQueueService] = useState<string>("");
+  const [newQueueMins, setNewQueueMins] = useState<number>(6);
+  const [newQueueCounters, setNewQueueCounters] = useState<number>(1);
+  const [savingQueue, setSavingQueue] = useState<boolean>(false);
+
+  const [staffBizId, setStaffBizId] = useState<string>("");
+  const [staffList, setStaffList] = useState<BusinessStaffMember[]>([]);
+  const [staffLoading, setStaffLoading] = useState<boolean>(false);
+  const [newStaffName, setNewStaffName] = useState<string>("");
+  const [newStaffEmail, setNewStaffEmail] = useState<string>("");
+  const [newStaffPhone, setNewStaffPhone] = useState<string>("");
+  const [newStaffPassword, setNewStaffPassword] = useState<string>("Password123!");
+  const [newStaffRole, setNewStaffRole] = useState<"CASHIER" | "MANAGER" | "SUPPORT">("CASHIER");
+  const [savingStaff, setSavingStaff] = useState<boolean>(false);
 
   const handleSaveBusinessSettings = async (e: FormEvent) => {
     e.preventDefault();
@@ -118,11 +145,28 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
   const loadDashboard = async () => {
     try {
       const [dashRes, secRes] = await Promise.all([
-        api.ownerDashboard(token),
+        api.ownerDashboard(token, businessId),
         api.getSectors(),
       ]);
       setData(dashRes);
       setSectors(secRes.sectors);
+      const preferredBizId = businessId || dashRes.businesses[0]?.business_id || "";
+      if (preferredBizId) {
+        setEditBizId((prev) =>
+          businessId || (prev && dashRes.businesses.some((b) => b.business_id === prev) ? prev : preferredBizId)
+        );
+        setAddQueueBizId((prev) =>
+          businessId || (prev && dashRes.businesses.some((b) => b.business_id === prev) ? prev : preferredBizId)
+        );
+        setStaffBizId((prev) =>
+          businessId || (prev && dashRes.businesses.some((b) => b.business_id === prev) ? prev : preferredBizId)
+        );
+        const target = dashRes.businesses.find((b) => b.business_id === preferredBizId);
+        if (target) {
+          setEditHours(target.operating_hours);
+          setEditIsOpen(target.is_open);
+        }
+      }
       setError(null);
     } catch (err) {
       setError(
@@ -136,7 +180,122 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
   useEffect(() => {
     void loadDashboard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, businessId]);
+
+  const loadStaffForBusiness = async (targetBizId: string) => {
+    if (!targetBizId) {
+      setStaffList([]);
+      return;
+    }
+    setStaffLoading(true);
+    try {
+      const res = await api.listBusinessStaff(token, targetBizId);
+      setStaffList(res.staff);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load staff accounts.");
+    } finally {
+      setStaffLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "staff" && staffBizId) {
+      void loadStaffForBusiness(staffBizId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, staffBizId]);
+
+  const handleAddQueue = async (e: FormEvent) => {
+    e.preventDefault();
+    const targetBizId = addQueueBizId || data?.businesses[0]?.business_id;
+    if (!targetBizId || !newQueueService.trim()) return;
+    setSavingQueue(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.createBusinessQueue(token, targetBizId, {
+        service_type: newQueueService.trim(),
+        default_service_mins: newQueueMins,
+        num_counters: newQueueCounters,
+      });
+      setNotice(`Added queue #${String(res.queue.queue_number ?? "")} (${String(res.queue.service_type ?? "")}).`);
+      setNewQueueService("");
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to create queue.");
+    } finally {
+      setSavingQueue(false);
+    }
+  };
+
+  const handleDeleteQueue = async (bizId: string, queueId: string, label: string) => {
+    if (!window.confirm(`Delete queue "${label}"?`)) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await api.deleteBusinessQueue(token, bizId, queueId);
+      setNotice(`Deleted queue "${label}".`);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Cannot delete queue while active tickets remain.");
+    }
+  };
+
+  const handleDeleteBusiness = async (bizId: string, name: string) => {
+    if (!window.confirm(`Remove business "${name}" from your profile?`)) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await api.deleteBusiness(token, bizId);
+      setNotice(`Deleted business "${name}".`);
+      if (businessId === bizId && onSelectBusiness) {
+        onSelectBusiness("");
+      }
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to delete business.");
+    }
+  };
+
+  const handleCreateStaff = async (e: FormEvent) => {
+    e.preventDefault();
+    const targetBizId = staffBizId || data?.businesses[0]?.business_id;
+    if (!targetBizId) return;
+    setSavingStaff(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.createBusinessStaff(token, targetBizId, {
+        name: newStaffName,
+        email: newStaffEmail,
+        phone: newStaffPhone,
+        password: newStaffPassword,
+        staff_role: newStaffRole,
+      });
+      setNotice(`Created staff login "${res.staff.email}" (${res.staff.role}).`);
+      setNewStaffName("");
+      setNewStaffEmail("");
+      setNewStaffPhone("");
+      await loadStaffForBusiness(targetBizId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to create staff account.");
+    } finally {
+      setSavingStaff(false);
+    }
+  };
+
+  const handleDeleteStaff = async (targetBizId: string, staffId: string, email: string) => {
+    if (!window.confirm(`Remove staff account ${email}?`)) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await api.deleteBusinessStaff(token, targetBizId, staffId);
+      setNotice(`Removed staff account ${email}.`);
+      await loadStaffForBusiness(targetBizId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to remove staff account.");
+    }
+  };
 
   const handleRetrain = async (queueId: string) => {
     setRetrainingId(queueId);
@@ -245,8 +404,69 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
     ...data.queues.map((q) => Math.max(q.rolling_avg_service_mins, q.waiting_count))
   );
 
+  const scopedBusiness = businessId
+    ? data.businesses.find((b) => b.business_id === businessId) ?? null
+    : null;
+  const effectiveBizId = businessId || data.businesses[0]?.business_id || "";
+
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      {/* Authorized Owner / Admin Scope Bar */}
+      <Card>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Badge variant={isAdmin ? "purple" : "blue"}>
+              {isAdmin ? <><ShieldCheck size={12} /> Admin Scope</> : <><Building2 size={12} /> Owner Profile</>}
+            </Badge>
+            {scopedBusiness ? (
+              <strong>{scopedBusiness.name}</strong>
+            ) : data.businesses.length === 1 ? (
+              <strong>{data.businesses[0].name}</strong>
+            ) : data.businesses.length > 1 ? (
+              <strong>All {data.businesses.length} Authorized Stores</strong>
+            ) : (
+              <strong>No businesses registered yet</strong>
+            )}
+          </div>
+
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            {data.businesses.length > 1 && onSelectBusiness && (
+              <select
+                className="select"
+                style={{ minHeight: 36, padding: "4px 10px", width: "auto", fontSize: 13 }}
+                aria-label="Filter dashboard by business"
+                value={businessId || ""}
+                onChange={(e) => onSelectBusiness(e.target.value)}
+              >
+                <option value="">All Authorized Stores ({data.businesses.length})</option>
+                {data.businesses.map((b) => (
+                  <option key={b.business_id} value={b.business_id}>
+                    {b.name} ({b.category})
+                  </option>
+                ))}
+              </select>
+            )}
+            <Link to={effectiveBizId ? `/staff?business_id=${effectiveBizId}` : "/staff"}>
+              <Button variant="secondary" size="sm">
+                <Building2 size={14} /> Counter Portal
+              </Button>
+            </Link>
+            <Link to="/">
+              <Button variant="secondary" size="sm">
+                <MapPin size={14} /> Discover Map
+              </Button>
+            </Link>
+            {isAdmin && (
+              <Link to="/admin">
+                <Button variant="primary" size="sm">
+                  <ShieldCheck size={14} /> Admin Console
+                </Button>
+              </Link>
+            )}
+          </div>
+        </div>
+      </Card>
+
       {/* Sub-Tabs Navigation */}
       <div className="subtabs-scroll" role="tablist" aria-label="Owner dashboard sections">
         {OWNER_TABS.map(({ id, label, icon: Icon }) => (
@@ -283,6 +503,26 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
       {/* 1. OVERVIEW */}
       {activeTab === "overview" && (
         <div style={{ display: "grid", gap: 16 }}>
+          {data.businesses.length === 0 && (
+            <Card elevated>
+              <EmptyState
+                icon={<Building2 size={28} />}
+                title="Welcome! Add your first business"
+                description="Your owner profile doesn't control any stores yet. Add your store into your profile to open queues, manage staff, and appear on the Discover Map."
+                action={
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setActiveTab("services");
+                      setShowAddVenue(true);
+                    }}
+                  >
+                    <PlusCircle size={16} /> Add Business to Profile
+                  </Button>
+                }
+              />
+            </Card>
+          )}
           <div className="grid-4">
             <Card>
               <div className="kpi-label">{t("owner.servedToday")}</div>
@@ -618,6 +858,113 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
             </form>
           </Card>
 
+          {data.businesses.length > 0 && (
+            <Card>
+              <h4 style={{ margin: "0 0 12px" }}>Your Authorized Stores ({data.businesses.length})</h4>
+              <div className="grid-3">
+                {data.businesses.map((b) => (
+                  <div
+                    key={b.business_id}
+                    style={{
+                      padding: 12,
+                      borderRadius: "var(--radius-sm)",
+                      background: "var(--surface-alt)",
+                      border: "1px solid var(--border)",
+                      display: "grid",
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>{b.name}</div>
+                        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                          {b.category} · {b.operating_hours}
+                        </div>
+                      </div>
+                      <Badge variant={b.is_open ? "green" : "red"}>
+                        {b.is_open ? "Open" : "Closed"}
+                      </Badge>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <Link to={`/staff?business_id=${b.business_id}`}>
+                        <Button variant="secondary" size="sm">
+                          <Building2 size={13} /> Counters
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => void handleDeleteBusiness(b.business_id, b.name)}
+                      >
+                        <Trash2 size={13} /> Remove
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {data.businesses.length > 0 && (
+            <Card>
+              <h4 style={{ margin: "0 0 10px" }}>Add Another Service Queue to a Store</h4>
+              <form onSubmit={handleAddQueue} className="grid-4" style={{ alignItems: "end" }}>
+                <div>
+                  <label className="field-label">Store</label>
+                  <select
+                    className="select"
+                    value={addQueueBizId || data.businesses[0]?.business_id || ""}
+                    onChange={(e) => setAddQueueBizId(e.target.value)}
+                  >
+                    {data.businesses.map((b) => (
+                      <option key={b.business_id} value={b.business_id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Service Name</label>
+                  <input
+                    className="input"
+                    required
+                    placeholder="e.g. Priority Checkout"
+                    value={newQueueService}
+                    onChange={(e) => setNewQueueService(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                  <div>
+                    <label className="field-label">Mins</label>
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      max={120}
+                      step="0.5"
+                      value={newQueueMins}
+                      onChange={(e) => setNewQueueMins(Number(e.target.value))}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Counters</label>
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={newQueueCounters}
+                      onChange={(e) => setNewQueueCounters(Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+                <Button type="submit" variant="primary" disabled={savingQueue}>
+                  <PlusCircle size={15} /> {savingQueue ? "Adding…" : "Add Queue"}
+                </Button>
+              </form>
+            </Card>
+          )}
+
           <Card padding="none">
             <div className="table-scroll">
               <table className="data-table">
@@ -629,6 +976,7 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
                     <th>Waiting</th>
                     <th>Avg Service</th>
                     <th>Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -646,6 +994,15 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
                           {q.is_gatekeeper_paused ? "Paused" : "Open"}
                         </Badge>
                       </td>
+                      <td>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => void handleDeleteQueue(q.business_id, q.queue_id, q.service_type)}
+                        >
+                          <Trash2 size={13} /> Delete
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -658,39 +1015,175 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
       {/* 3. STAFF ACCOUNTS */}
       {activeTab === "staff" && (
         <div style={{ display: "grid", gap: 16 }}>
-          <Card>
-            <EmptyState
-              icon={<Users size={28} />}
-              title="Staff Account Management"
-              description="The backend API currently manages counter assignment through seeded STAFF accounts and the Staff Counter Portal. Dedicated staff CRUD endpoints are planned for the next backend release."
-              action={
-                <Link to="/staff">
-                  <Button variant="primary">
-                    <Building2 size={16} /> Open Staff Counter Portal
+          {data.businesses.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={<Users size={28} />}
+                title="Add a store before creating staff logins"
+                description="Staff logins belong strictly to one authorized store. Create a business in Services & Counters first."
+                action={
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setActiveTab("services");
+                      setShowAddVenue(true);
+                    }}
+                  >
+                    <PlusCircle size={15} /> Add Business
                   </Button>
-                </Link>
-              }
-            />
-          </Card>
+                }
+              />
+            </Card>
+          ) : (
+            <>
+              <Card>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: 17 }}>Store-Scoped Staff Accounts</h3>
+                    <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                      Create cashier/manager logins restricted exclusively to the selected store.
+                    </div>
+                  </div>
+                  <select
+                    className="select"
+                    style={{ width: "auto", minWidth: 220 }}
+                    value={staffBizId || data.businesses[0]?.business_id || ""}
+                    onChange={(e) => setStaffBizId(e.target.value)}
+                  >
+                    {data.businesses.map((b) => (
+                      <option key={b.business_id} value={b.business_id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-          <div className="grid-3">
-            <Card>
-              <div className="kpi-label">Active Counters</div>
-              <div className="kpi-value" style={{ color: "var(--primary-text)" }}>
-                {data.metrics.active_counters}
-              </div>
-            </Card>
-            <Card>
-              <div className="kpi-label">Managed Venues</div>
-              <div className="kpi-value">{data.businesses.length}</div>
-            </Card>
-            <Card>
-              <div className="kpi-label">Demo Staff Login</div>
-              <div className="mono" style={{ fontSize: 14, fontWeight: 700, marginTop: 10 }}>
-                staff@nexq.app
-              </div>
-            </Card>
-          </div>
+                <form onSubmit={handleCreateStaff} className="grid-3" style={{ alignItems: "end" }}>
+                  <div>
+                    <label className="field-label">Staff Full Name</label>
+                    <input
+                      className="input"
+                      required
+                      placeholder="e.g. Riya Patel"
+                      value={newStaffName}
+                      onChange={(e) => setNewStaffName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Email</label>
+                    <input
+                      className="input"
+                      type="email"
+                      required
+                      placeholder="staff.store@nexq.app"
+                      value={newStaffEmail}
+                      onChange={(e) => setNewStaffEmail(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Phone</label>
+                    <input
+                      className="input"
+                      required
+                      placeholder="+919800004321"
+                      value={newStaffPhone}
+                      onChange={(e) => setNewStaffPhone(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Password</label>
+                    <input
+                      className="input"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newStaffPassword}
+                      onChange={(e) => setNewStaffPassword(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Staff Role</label>
+                    <select
+                      className="select"
+                      value={newStaffRole}
+                      onChange={(e) =>
+                        setNewStaffRole(e.target.value as "CASHIER" | "MANAGER" | "SUPPORT")
+                      }
+                    >
+                      <option value="CASHIER">CASHIER</option>
+                      <option value="MANAGER">MANAGER</option>
+                      <option value="SUPPORT">SUPPORT</option>
+                    </select>
+                  </div>
+                  <Button type="submit" variant="primary" disabled={savingStaff}>
+                    <UserPlus size={15} /> {savingStaff ? "Adding…" : "Add Staff Login"}
+                  </Button>
+                </form>
+              </Card>
+
+              <Card padding="none">
+                {staffLoading ? (
+                  <div style={{ padding: 16 }}>
+                    <Skeleton height={80} />
+                  </div>
+                ) : staffList.length === 0 ? (
+                  <EmptyState
+                    icon={<Users size={24} />}
+                    title="No staff logins yet for this store"
+                    description="You can still operate counters directly via Staff Portal, or add a dedicated staff account above."
+                  />
+                ) : (
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Name &amp; Email</th>
+                          <th>Phone</th>
+                          <th>Role</th>
+                          <th>Status</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {staffList.map((st) => (
+                          <tr key={st.staff_id}>
+                            <td>
+                              <div style={{ fontWeight: 700 }}>{st.name}</div>
+                              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{st.email}</div>
+                            </td>
+                            <td className="mono">{st.phone}</td>
+                            <td>
+                              <Badge variant="blue">{st.role}</Badge>
+                            </td>
+                            <td>
+                              <Badge variant={st.is_active ? "green" : "red"}>
+                                {st.is_active ? "Active" : "Disabled"}
+                              </Badge>
+                            </td>
+                            <td>
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                onClick={() =>
+                                  void handleDeleteStaff(
+                                    staffBizId || data.businesses[0]?.business_id || "",
+                                    st.staff_id,
+                                    st.email
+                                  )
+                                }
+                              >
+                                <Trash2 size={13} /> Remove
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </>
+          )}
         </div>
       )}
 
@@ -729,9 +1222,11 @@ export function OwnerDashboard({ token }: OwnerDashboardProps) {
           <Card>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: 17 }}>Update Operating Hours &amp; Status</h3>
-              <Link to="/admin">
-                <Button variant="secondary" size="sm">Open Admin Moderation</Button>
-              </Link>
+              {isAdmin && (
+                <Link to="/admin">
+                  <Button variant="secondary" size="sm">Open Admin Console</Button>
+                </Link>
+              )}
             </div>
             <form onSubmit={handleSaveBusinessSettings} className="grid-4" style={{ alignItems: "end" }}>
               <div>

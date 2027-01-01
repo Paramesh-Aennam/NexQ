@@ -32,7 +32,17 @@ export function RoleGuard({
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 
-  if (!allowedRoles.includes(user.role)) {
+  const isAdmin = user.role === "ADMIN" || Boolean(user.is_admin);
+  if (!isAdmin && !allowedRoles.includes(user.role)) {
+    const fallbackPath =
+      user.role === "OWNER" ? "/owner" : user.role === "STAFF" ? "/staff" : "/";
+    const fallbackLabel =
+      user.role === "OWNER"
+        ? "Owner Dashboard"
+        : user.role === "STAFF"
+          ? "Staff Counter Portal"
+          : "Discover Map";
+
     return (
       <div className="main-content" style={{ maxWidth: 520, paddingTop: 48 }}>
         <Card elevated padding="lg">
@@ -41,10 +51,8 @@ export function RoleGuard({
             title="Restricted workspace"
             description={`You are signed in as ${user.role}. This page requires ${allowedRoles.join(" or ")} access.`}
             action={
-              <Link to={user.role === "STAFF" ? "/staff" : "/"}>
-                <Button variant="primary">
-                  Go to {user.role === "STAFF" ? "Staff Counter Portal" : "Discover Map"}
-                </Button>
+              <Link to={fallbackPath}>
+                <Button variant="primary">Go to {fallbackLabel}</Button>
               </Link>
             }
           />

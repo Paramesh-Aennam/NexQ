@@ -57,7 +57,7 @@ export function RewardsPage() {
           <Skeleton height={100} />
           <Skeleton height={220} />
         </div>
-      ) : !token || !user || user.role !== "CUSTOMER" ? (
+      ) : !token || !user || (user.role !== "CUSTOMER" && user.role !== "ADMIN" && !user.is_admin) ? (
         <div style={{ maxWidth: 520, margin: "24px auto" }}>
           <Card elevated padding="lg">
             <EmptyState

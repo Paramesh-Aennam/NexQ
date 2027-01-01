@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v1/staff", tags=["Counter & Staff"])
 @router.get("/workspace")
 async def staff_workspace(
     business_id: UUID | None = Query(None),
-    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER")),
+    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     return await service.get_staff_workspace(conn, user, business_id)
@@ -35,7 +35,7 @@ async def staff_workspace(
 async def update_counter_status(
     counter_id: int,
     req: CounterStatusRequest,
-    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER")),
+    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     result, snapshot = await service.update_counter_status(conn, counter_id, req.status, user)
@@ -47,7 +47,7 @@ async def update_counter_status(
 @router.post("/counters/{counter_id}/call-next")
 async def call_next(
     counter_id: int,
-    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER")),
+    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     result, snapshot = await service.call_next_ticket(conn, counter_id, user)
@@ -70,7 +70,7 @@ async def call_next(
 async def complete_ticket(
     counter_id: int,
     req: TicketActionRequest = TicketActionRequest(),
-    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER")),
+    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     result, snapshot = await service.complete_ticket(conn, counter_id, user, req.ticket_id)
@@ -93,7 +93,7 @@ async def complete_ticket(
 async def mark_no_show(
     counter_id: int,
     req: TicketActionRequest = TicketActionRequest(),
-    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER")),
+    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     result, snapshot = await service.mark_no_show(conn, counter_id, user, req.ticket_id)
@@ -114,7 +114,7 @@ async def mark_no_show(
 async def toggle_gatekeeper(
     queue_id: UUID,
     req: GatekeeperToggleRequest,
-    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER")),
+    user: dict[str, Any] = Depends(require_role("STAFF", "OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     result, snapshot = await service.toggle_gatekeeper(conn, queue_id, req.is_paused, user)

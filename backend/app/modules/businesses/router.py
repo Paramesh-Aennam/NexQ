@@ -1,4 +1,4 @@
-"""REST routes for business settings, service/counter CRUD & platform admin moderation."""
+"""REST routes for business settings, service/counter/staff/reward CRUD."""
 
 from __future__ import annotations
 
@@ -12,14 +12,15 @@ from app.cache import invalidate_live_queue_caches, invalidate_sector_caches
 from app.db import get_db
 from app.modules.businesses import service
 from app.modules.businesses.schemas import (
-    AdminBusinessStatusRequest,
+    CreateBusinessRewardRequest,
+    CreateBusinessStaffRequest,
     CreateCounterRequest,
     CreateQueueServiceRequest,
     UpdateBusinessSettingsRequest,
 )
-from app.security import require_admin, require_role
+from app.security import require_role
 
-router = APIRouter(prefix="/api/v1", tags=["Businesses & Admin"])
+router = APIRouter(prefix="/api/v1", tags=["Businesses"])
 
 
 @router.patch("/businesses/{business_id}/settings")
@@ -30,6 +31,18 @@ async def update_business_settings(
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
     res = await service.update_business_settings(conn, business_id, user, req)
+    invalidate_live_queue_caches()
+    return res
+
+
+@router.delete("/businesses/{business_id}")
+async def delete_business(
+    business_id: UUID,
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
+    conn: AsyncConnection = Depends(get_db),
+) -> dict[str, Any]:
+    res = await service.delete_business(conn, business_id, user)
+    invalidate_sector_caches()
     invalidate_live_queue_caches()
     return res
 
@@ -70,22 +83,50 @@ async def create_business_counter(
     return res
 
 
-@router.get("/admin/businesses")
-async def list_all_businesses_admin(
-    _: dict[str, Any] = Depends(require_admin),
-    conn: AsyncConnection = Depends(get_db),
-) -> dict[str, Any]:
-    return await service.admin_list_businesses(conn)
-
-
-@router.patch("/admin/businesses/{business_id}/status")
-async def moderate_business_admin(
+@router.get("/businesses/{business_id}/staff")
+async def list_business_staff(
     business_id: UUID,
-    req: AdminBusinessStatusRequest,
-    _: dict[str, Any] = Depends(require_admin),
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
     conn: AsyncConnection = Depends(get_db),
 ) -> dict[str, Any]:
-    res = await service.admin_update_business_status(conn, business_id, req)
-    invalidate_sector_caches()
-    invalidate_live_queue_caches()
-    return res
+    return await service.list_business_staff(conn, business_id, user)
+
+
+@router.post("/businesses/{business_id}/staff", status_code=201)
+async def create_business_staff(
+    business_id: UUID,
+    req: CreateBusinessStaffRequest,
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
+    conn: AsyncConnection = Depends(get_db),
+) -> dict[str, Any]:
+    return await service.create_business_staff(conn, business_id, user, req)
+
+
+@router.delete("/businesses/{business_id}/staff/{staff_id}")
+async def delete_business_staff(
+    business_id: UUID,
+    staff_id: UUID,
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
+    conn: AsyncConnection = Depends(get_db),
+) -> dict[str, Any]:
+    return await service.delete_business_staff(conn, business_id, staff_id, user)
+
+
+@router.post("/businesses/{business_id}/rewards", status_code=201)
+async def create_business_reward(
+    business_id: UUID,
+    req: CreateBusinessRewardRequest,
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
+    conn: AsyncConnection = Depends(get_db),
+) -> dict[str, Any]:
+    return await service.create_business_reward(conn, business_id, user, req)
+
+
+@router.delete("/businesses/{business_id}/rewards/{reward_id}")
+async def delete_business_reward(
+    business_id: UUID,
+    reward_id: UUID,
+    user: dict[str, Any] = Depends(require_role("OWNER", "ADMIN")),
+    conn: AsyncConnection = Depends(get_db),
+) -> dict[str, Any]:
+    return await service.delete_business_reward(conn, business_id, reward_id, user)

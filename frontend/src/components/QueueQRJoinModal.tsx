@@ -231,7 +231,8 @@ export function QueueQRJoinModal({
             {error && <div className="alert alert-error">{error}</div>}
 
             {/* Priority Pass Toggle */}
-            {!queueInfo.is_gatekeeper_paused && (!user || user.role === "CUSTOMER") && (
+            {!queueInfo.is_gatekeeper_paused &&
+              (!user || user.role === "CUSTOMER" || user.role === "ADMIN" || user.is_admin) && (
               <label
                 style={{
                   display: "flex",
@@ -255,8 +256,8 @@ export function QueueQRJoinModal({
               </label>
             )}
 
-            {/* Case 1: Already logged in as Customer or Guest */}
-            {user && user.role === "CUSTOMER" && (
+            {/* Case 1: Already logged in as Customer, Guest, or Admin */}
+            {user && (user.role === "CUSTOMER" || user.role === "ADMIN" || user.is_admin) && (
               <div style={{ display: "grid", gap: 10 }}>
                 <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
                   Signed in as <strong>{user.name}</strong>{" "}
@@ -274,7 +275,7 @@ export function QueueQRJoinModal({
             )}
 
             {/* Case 2: Logged in as Staff or Owner */}
-            {user && user.role !== "CUSTOMER" && (
+            {user && user.role !== "CUSTOMER" && user.role !== "ADMIN" && !user.is_admin && (
               <div style={{ display: "grid", gap: 10 }}>
                 <div className="alert alert-warn">
                   You are currently signed in as {user.role}. Switch to a Customer or Guest account to join this queue.

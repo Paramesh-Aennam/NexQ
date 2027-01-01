@@ -100,6 +100,13 @@ def seed_database(reset: bool = False) -> None:
     rng = random.Random(42)
     now = datetime.now(timezone.utc)
 
+    with psycopg.connect(database_url, autocommit=True) as prep_conn:
+        with prep_conn.cursor() as prep_cur:
+            prep_cur.execute("ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'ADMIN';")
+            prep_cur.execute(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;"
+            )
+
     with psycopg.connect(database_url, row_factory=dict_row) as conn:
         with conn.cursor() as cur:
             if reset:
@@ -144,11 +151,15 @@ def seed_database(reset: bool = False) -> None:
             # 1. Users & Customer Profiles
             # ------------------------------------------------------------------
             users_spec = [
+                ("admin@nexq.app", "Platform Admin", "+919800000999", "ADMIN", "EN"),
                 ("customer@nexq.app", "Aarav Sharma", "+919800000001", "CUSTOMER", "EN"),
                 ("priya@nexq.app", "Priya Reddy", "+919800000002", "CUSTOMER", "TE"),
                 ("rahul@nexq.app", "Rahul Verma", "+919800000003", "CUSTOMER", "HI"),
                 ("owner@nexq.app", "Dr. Vikram Rao", "+919800000101", "OWNER", "EN"),
                 ("owner2@nexq.app", "Meera Nair", "+919800000102", "OWNER", "EN"),
+                ("owner.bank@nexq.app", "Ramesh Gupta", "+919800000103", "OWNER", "EN"),
+                ("owner.retail@nexq.app", "Kavita Sharma", "+919800000104", "OWNER", "EN"),
+                ("owner.tech@nexq.app", "Arjun Menon", "+919800000105", "OWNER", "EN"),
                 ("staff@nexq.app", "Sneha Kapoor", "+919800000201", "STAFF", "EN"),
                 ("staff.bank@nexq.app", "Kiran Kumar", "+919800000202", "STAFF", "EN"),
                 ("staff.retail@nexq.app", "Ananya Das", "+919800000203", "STAFF", "EN"),
@@ -184,7 +195,7 @@ def seed_database(reset: bool = False) -> None:
                 uid = cur.fetchone()["user_id"]
                 user_ids[email] = uid
 
-                if role == "CUSTOMER":
+                if role in ("CUSTOMER", "ADMIN"):
                     cid = det_uuid(f"cust:{email}")
                     if email == "customer@nexq.app":
                         streak, pts, badges = 4, 120, ["Early Bird", "Queue Pro"]
@@ -192,6 +203,8 @@ def seed_database(reset: bool = False) -> None:
                         streak, pts, badges = 2, 60, ["Early Bird"]
                     elif email == "rahul@nexq.app":
                         streak, pts, badges = 1, 30, []
+                    elif email == "admin@nexq.app":
+                        streak, pts, badges = 0, 100, []
                     else:
                         streak, pts, badges = rng.randint(0, 3), rng.randint(10, 90), []
 
@@ -520,8 +533,39 @@ def seed_database(reset: bool = False) -> None:
                 },
             ]
 
+            # Individual shop-owner assignment: each business gets its own isolated owner login
+            dedicated_owners = {
+                "apollo_care": "owner@nexq.app",
+                "state_metro_bank": "owner.bank@nexq.app",
+                "freshmart_express": "owner.retail@nexq.app",
+                "ifix_tech": "owner.tech@nexq.app",
+                "carewell_hospital": "owner2@nexq.app",
+            }
             business_ids: dict[str, uuid.UUID] = {}
-            for b in businesses_spec:
+            for idx, b in enumerate(businesses_spec, start=1):
+                owner_email = dedicated_owners.get(b["key"])
+                if owner_email is None:
+                    owner_email = f"owner.{b['key']}@nexq.app"
+                    owner_uid = det_uuid(f"user:{owner_email}")
+                    cur.execute(
+                        """
+                        INSERT INTO users (user_id, name, phone, email, password_hash, role, language)
+                        VALUES (%s, %s, %s, %s, %s, 'OWNER'::user_role, 'EN'::ui_language)
+                        ON CONFLICT (email) DO UPDATE SET
+                            name = EXCLUDED.name,
+                            role = EXCLUDED.role
+                        RETURNING user_id;
+                        """,
+                        (
+                            owner_uid,
+                            f"{b['name'][:120]} Owner",
+                            f"+91982222{idx:04d}",
+                            owner_email,
+                            demo_password_hash,
+                        ),
+                    )
+                    user_ids[owner_email] = cur.fetchone()["user_id"]
+
                 bid = det_uuid(f"biz:{b['key']}")
                 cur.execute(
                     """
@@ -533,6 +577,7 @@ def seed_database(reset: bool = False) -> None:
                         TRUE, %s
                     )
                     ON CONFLICT (business_id) DO UPDATE SET
+                        owner_id = EXCLUDED.owner_id,
                         name = EXCLUDED.name,
                         category = EXCLUDED.category,
                         address = EXCLUDED.address
@@ -540,7 +585,7 @@ def seed_database(reset: bool = False) -> None:
                     """,
                     (
                         bid,
-                        user_ids[b["owner"]],
+                        user_ids[owner_email],
                         b["name"],
                         b["category"],
                         b["address"],

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Award, LogIn, LogOut, MapPin, Ticket, User } from "lucide-react";
+import { Award, BarChart3, Building2, LogIn, LogOut, MapPin, ShieldCheck, Ticket, User } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { QueueQRJoinModal } from "../QueueQRJoinModal";
 import { UpgradeGuestModal } from "../UpgradeGuestModal";
@@ -46,6 +46,12 @@ export function CustomerLayout({
 
   const ticketPath = activeTicket ? `/ticket/${activeTicket.ticket_id}` : "/ticket/active";
   const accountPath = "/login";
+  const isAdmin = user?.role === "ADMIN" || Boolean(user?.is_admin);
+  const isOwner = user?.role === "OWNER";
+  const isStaff = user?.role === "STAFF";
+  const canUseQueueTabs = !user || user.role === "CUSTOMER" || isAdmin;
+  const workspaceHome = isAdmin ? "/admin" : isOwner ? "/owner" : "/staff";
+  const workspaceLabel = isAdmin ? "Admin" : isOwner ? "Owner Portal" : "Staff Portal";
 
   return (
     <div className="app-shell">
@@ -58,8 +64,8 @@ export function CustomerLayout({
           </div>
         </Link>
 
-        {/* Desktop top navigation — strictly customer-only tabs */}
-        <nav className="desktop-nav-links" aria-label="Customer navigation">
+        {/* Desktop top navigation — Discover + role-appropriate workspaces */}
+        <nav className="desktop-nav-links" aria-label="Main navigation">
           <NavLink
             to="/"
             end
@@ -67,23 +73,51 @@ export function CustomerLayout({
           >
             <MapPin size={16} /> Discover
           </NavLink>
-          <NavLink
-            to={ticketPath}
-            className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
-          >
-            <Ticket size={16} /> My Queue
-            {activeTicket && (
-              <Badge variant="green" className="mono">
-                {activeTicket.ticket_id}
-              </Badge>
-            )}
-          </NavLink>
-          <NavLink
-            to="/rewards"
-            className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
-          >
-            <Award size={16} /> Rewards
-          </NavLink>
+          {canUseQueueTabs && (
+            <>
+              <NavLink
+                to={ticketPath}
+                className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+              >
+                <Ticket size={16} /> My Queue
+                {activeTicket && (
+                  <Badge variant="green" className="mono">
+                    {activeTicket.ticket_id}
+                  </Badge>
+                )}
+              </NavLink>
+              <NavLink
+                to="/rewards"
+                className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+              >
+                <Award size={16} /> Rewards
+              </NavLink>
+            </>
+          )}
+          {(isStaff || isOwner || isAdmin) && (
+            <NavLink
+              to="/staff"
+              className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+            >
+              <Building2 size={16} /> Staff Portal
+            </NavLink>
+          )}
+          {(isOwner || isAdmin) && (
+            <NavLink
+              to="/owner"
+              className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+            >
+              <BarChart3 size={16} /> Owner Dashboard
+            </NavLink>
+          )}
+          {isAdmin && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+            >
+              <ShieldCheck size={16} /> Admin
+            </NavLink>
+          )}
         </nav>
 
         <div className="topbar-right">
@@ -164,8 +198,8 @@ export function CustomerLayout({
 
       <main className={flush ? "main-content-flush" : "main-content"}>{children}</main>
 
-      {/* Mobile fixed bottom navigation bar — 4 labeled tabs */}
-      <nav className="bottom-nav" aria-label="Mobile customer navigation">
+      {/* Mobile fixed bottom navigation bar */}
+      <nav className="bottom-nav" aria-label="Mobile navigation">
         <NavLink
           to="/"
           end
@@ -174,21 +208,42 @@ export function CustomerLayout({
           <MapPin size={20} />
           <span>Discover</span>
         </NavLink>
-        <NavLink
-          to={ticketPath}
-          className={({ isActive }) => `bottom-nav-item ${isActive ? "active" : ""}`}
-        >
-          <Ticket size={20} />
-          <span>My Queue</span>
-          {activeTicket && <span className="bottom-nav-badge" aria-label="Active ticket" />}
-        </NavLink>
-        <NavLink
-          to="/rewards"
-          className={({ isActive }) => `bottom-nav-item ${isActive ? "active" : ""}`}
-        >
-          <Award size={20} />
-          <span>Rewards</span>
-        </NavLink>
+        {canUseQueueTabs ? (
+          <>
+            <NavLink
+              to={ticketPath}
+              className={({ isActive }) => `bottom-nav-item ${isActive ? "active" : ""}`}
+            >
+              <Ticket size={20} />
+              <span>My Queue</span>
+              {activeTicket && <span className="bottom-nav-badge" aria-label="Active ticket" />}
+            </NavLink>
+            <NavLink
+              to="/rewards"
+              className={({ isActive }) => `bottom-nav-item ${isActive ? "active" : ""}`}
+            >
+              <Award size={20} />
+              <span>Rewards</span>
+            </NavLink>
+          </>
+        ) : (
+          <>
+            <NavLink
+              to={workspaceHome}
+              className={({ isActive }) => `bottom-nav-item ${isActive ? "active" : ""}`}
+            >
+              {isOwner ? <BarChart3 size={20} /> : <Building2 size={20} />}
+              <span>{workspaceLabel}</span>
+            </NavLink>
+            <NavLink
+              to="/staff"
+              className={({ isActive }) => `bottom-nav-item ${isActive ? "active" : ""}`}
+            >
+              <Building2 size={20} />
+              <span>Staff</span>
+            </NavLink>
+          </>
+        )}
         <NavLink
           to={accountPath}
           className={({ isActive }) => `bottom-nav-item ${isActive ? "active" : ""}`}

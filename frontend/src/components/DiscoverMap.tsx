@@ -493,9 +493,13 @@ export function DiscoverMap({
       navigate("/login", { state: { from: `/store/${biz.business_id}` } });
       return;
     }
-    if (user.role !== "CUSTOMER") {
+    if (user.role !== "CUSTOMER" && user.role !== "ADMIN" && !user.is_admin) {
       setAlreadyInQueue(false);
-      setActionError(t("errors.FORBIDDEN"));
+      setActionError(
+        user.role === "OWNER"
+          ? "Owner accounts manage stores rather than joining customer queues. Use a Customer account if you need to join a line."
+          : "Staff accounts manage counters rather than joining customer queues. Sign in with a Customer account to join."
+      );
       return;
     }
     setJoiningQueueId(primaryQueue.queue_id);

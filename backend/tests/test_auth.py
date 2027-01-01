@@ -48,6 +48,7 @@ async def test_rbac_guards_across_roles_and_admin(api_client):
     cust = await login_as(api_client, "customer@nexq.app")
     staff = await login_as(api_client, "staff@nexq.app")
     owner = await login_as(api_client, "owner@nexq.app")
+    admin = await login_as(api_client, "admin@nexq.app")
 
     # CUSTOMER cannot access staff, owner, or admin
     assert (await api_client.get("/api/v1/staff/workspace", headers=cust["headers"])).status_code == 403
@@ -59,7 +60,12 @@ async def test_rbac_guards_across_roles_and_admin(api_client):
     assert (await api_client.get("/api/v1/owner/dashboard", headers=staff["headers"])).status_code == 403
     assert (await api_client.get("/api/v1/admin/businesses", headers=staff["headers"])).status_code == 403
 
-    # OWNER (owner@nexq.app is in default ADMIN_EMAILS) can access staff, owner, and admin
+    # OWNER can access their own staff & owner workspaces, CANNOT access /admin platform routes
     assert (await api_client.get("/api/v1/staff/workspace", headers=owner["headers"])).status_code == 200
     assert (await api_client.get("/api/v1/owner/dashboard", headers=owner["headers"])).status_code == 200
-    assert (await api_client.get("/api/v1/admin/businesses", headers=owner["headers"])).status_code == 200
+    assert (await api_client.get("/api/v1/admin/businesses", headers=owner["headers"])).status_code == 403
+
+    # ADMIN has full platform access across staff, owner, and admin routes
+    assert (await api_client.get("/api/v1/staff/workspace", headers=admin["headers"])).status_code == 200
+    assert (await api_client.get("/api/v1/owner/dashboard", headers=admin["headers"])).status_code == 200
+    assert (await api_client.get("/api/v1/admin/businesses", headers=admin["headers"])).status_code == 200
